@@ -17,7 +17,7 @@ It installs your seed in **2–3 seconds** without rebuilding all your mods. It 
   - installs **Panacea** and **LuaBackend** in the game folder (it backs up any file it replaces);
   - extracts the **game data** (about 42 GB);
   - installs the required Archipelago mods (and the optional ones you tick) and runs the first **Build**.
-- **Install a seed in seconds.** It skips the OpenKH Mods Manager "Build", which redoes every mod (tens of GB) each time you change seeds.
+- **Install a seed in seconds.** It skips the OpenKH Mods Manager "Build", which redoes every mod each time you change seeds (much slower with big mods such as HD textures, which can add up to tens of GB).
   - It uses OpenKH's own patcher.
   - It only touches the files the seed changes, and restores them when you switch seeds.
 - **Download from a room link.** Works with [archipelago.gg](https://archipelago.gg) rooms and Ionium lobbies (`ap-lobby.ionium.us/room/...`). It picks your file by player name.
