@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FastSeedUI</AssemblyName>
+    <RootNamespace>FastSeed</RootNamespace>
+    <RollForward>Major</RollForward>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\bin\</OutputPath>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <OpenKhApps Condition="'$(OpenKhApps)' == ''">..\..\OpenKH\Apps</OpenKhApps>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\src\Engine.cs" Link="Engine.cs" />
+    <Reference Include="OpenKh.Patcher">
+      <HintPath>$(OpenKhApps)\OpenKh.Patcher.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

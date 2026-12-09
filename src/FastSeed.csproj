@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FastSeed</AssemblyName>
+    <RollForward>Major</RollForward>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\bin\</OutputPath>
+    <OpenKhApps Condition="'$(OpenKhApps)' == ''">..\..\OpenKH\Apps</OpenKhApps>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Se usan las DLL de la instalacion de OpenKH (no se copian): asi el parcheo
+         siempre es identico al del Mods Manager instalado. -->
+    <Reference Include="OpenKh.Patcher">
+      <HintPath>$(OpenKhApps)\OpenKh.Patcher.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

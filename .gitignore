@@ -1,0 +1,7 @@
+bin/
+obj/
+state/
+Seeds/
+*.log
+*.user
+.vs/
