@@ -19,6 +19,10 @@
       <HintPath>$(OpenKhApps)\OpenKh.Patcher.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="OpenKh.Egs">
+      <HintPath>$(OpenKhApps)\OpenKh.Egs.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
 </Project>

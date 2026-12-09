@@ -4,8 +4,14 @@ Copyright 2026 KH2 AP Launcher contributors
 This product is a derivative work of OpenKH and includes logic adapted from
 the OpenKH Mods Manager (OpenKh.Tools.ModsManager/Services/ModsService.cs):
 the mod build (RunPatcherAsync) and installing mods from .zip, .kh2pcpatch
-and .lua files (InstallModFromZip, InstallModFromLua), limited to
-Kingdom Hearts II (the OpenKH Mods Manager also supports other games).
+and .lua files (InstallModFromZip, InstallModFromLua), and the first-time setup
+adapted from the OpenKH Mods Manager setup wizard (SetupWizardViewModel.cs,
+GameDataExtractionService.cs): installing Panacea and LuaBackend and extracting
+the game data. All of it is limited to Kingdom Hearts II (the OpenKH Mods
+Manager also supports other games).
+
+The release zip also redistributes unmodified OpenKH files (OpenKH 26.12.01)
+in OpenKH\Apps, together with OpenKH's LICENSE and NOTICE.
 
 -------------------------------------------------------------------------------
 NOTICE file of OpenKH:

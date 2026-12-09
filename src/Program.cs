@@ -24,6 +24,8 @@ internal static class Program
         Console.OutputEncoding = Encoding.UTF8;
         try
         {
+            if (args.FirstOrDefault(a => !a.StartsWith("--"))?.Equals("setup", StringComparison.OrdinalIgnoreCase) == true)
+                return Setup(args);
             Engine.Init(args);
             var positional = args.Where(a => !a.StartsWith("--")).ToList();
             var command = positional.Count > 0 ? positional[0].ToLowerInvariant() : "status";
@@ -94,11 +96,7 @@ internal static class Program
         }
         catch (UserError e)
         {
-            Console.ForegroundColor = ConsoleColor.Yellow;
-            Console.WriteLine();
-            Console.WriteLine(e.Message);
-            Console.ResetColor();
-            return 2;
+            return Fail(e);
         }
         catch (Exception e)
         {
@@ -108,5 +106,47 @@ internal static class Program
             Console.ResetColor();
             return 1;
         }
+    }
+
+    // FastSeed setup [--game=<carpeta del juego>] [--root=<carpeta de OpenKH>] [--data=<carpeta>] [--steps=download,config,panacea,luabackend,extract]
+    // Configuracion automatica: lo que hace el asistente del OpenKH Mods Manager, sin el Mods Manager.
+    static int Setup(string[] args)
+    {
+        string Opt(string name) => args.FirstOrDefault(a => a.StartsWith($"--{name}="))?.Substring(name.Length + 3);
+        if (Opt("lang") is { } lang) Engine.English = lang != "es";
+        var only = Opt("steps")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Solo descargar (p. ej. para armar el paquete de la release) no necesita el juego.
+        var needsGame = only == null || only.Any(s => !s.Equals("download", StringComparison.OrdinalIgnoreCase));
+        var game = !needsGame ? null
+                 : Opt("game") is { } g ? OpenKhSetup.GameFromFolder(g)
+                 : OpenKhSetup.DetectGames().FirstOrDefault()
+                   ?? throw new UserError(Engine.T("No encontré KH 1.5+2.5 en Steam ni en Epic. Usa --game=<carpeta del juego>.",
+                                                   "Couldn't find KH 1.5+2.5 in Steam or Epic. Use --game=<game folder>."));
+        var plan = new OpenKhSetup.Plan
+        {
+            Root = Path.GetFullPath(Opt("root") ?? Path.Combine(AppContext.BaseDirectory, "OpenKH")),
+            Game = game,
+            DataDir = Opt("data"),
+            Only = only,
+        };
+        if (game != null) Console.WriteLine(Engine.T("Juego:  ", "Game:   ") + $"{game.Dir} ({game.Store})");
+        Console.WriteLine($"OpenKH: {plan.Root}");
+        var last = "";
+        var lastPct = -1;
+        OpenKhSetup.Run(plan, (step, f) =>
+        {
+            var pct = (int)(f * 100);
+            if (step != last || pct / 5 != lastPct / 5) { Console.WriteLine($"[{pct,3}%] {step}"); last = step; lastPct = pct; }
+        }, CancellationToken.None);
+        return 0;
+    }
+
+    static int Fail(UserError e)
+    {
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.WriteLine();
+        Console.WriteLine(e.Message);
+        Console.ResetColor();
+        return 2;
     }
 }

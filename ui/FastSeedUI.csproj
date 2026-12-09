@@ -18,8 +18,13 @@
 
   <ItemGroup>
     <Compile Include="..\src\Engine.cs" Link="Engine.cs" />
+    <Compile Include="..\src\Setup.cs" Link="Setup.cs" />
     <Reference Include="OpenKh.Patcher">
       <HintPath>$(OpenKhApps)\OpenKh.Patcher.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="OpenKh.Egs">
+      <HintPath>$(OpenKhApps)\OpenKh.Egs.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

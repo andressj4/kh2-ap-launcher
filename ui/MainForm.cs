@@ -18,17 +18,11 @@ internal static class UiProgram
         while (true)
         {
             try { Engine.Init(args); break; }
-            catch (OpenKhNotFound e)
+            catch (OpenKhNotFound)
             {
-                // Primera vez en una carpeta nueva: preguntar donde esta el OpenKH Mods Manager y recordarlo.
-                MessageBox.Show(e.Message, "KH2 Archipelago", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                using var dlg = new OpenFileDialog
-                {
-                    Title = Engine.T("¿Dónde está OpenKh.Tools.ModsManager.exe?", "Where is OpenKh.Tools.ModsManager.exe?"),
-                    Filter = "OpenKh.Tools.ModsManager.exe|OpenKh.Tools.ModsManager.exe"
-                };
-                if (dlg.ShowDialog() != DialogResult.OK) return;
-                Engine.SaveOpenKhFolder(Path.GetDirectoryName(dlg.FileName));
+                // Primera vez: configuracion automatica, o elegir un OpenKH que ya este instalado.
+                using var setup = new SetupForm(args);
+                if (setup.ShowDialog() != DialogResult.OK) return;
             }
             catch (Exception e)
             {
@@ -108,8 +102,10 @@ public sealed class MainForm : Form
         play.Margin = new Padding(8, 6, 0, 0);
         play.BackColor = Theme.Bg;
         var tools = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Anchor = AnchorStyles.Right | AnchorStyles.Top, Margin = Padding.Empty };
-        foreach (var b in new[] {
-                     Btn("OpenKH Mods Manager", () => Launch(Path.Combine(Engine.OpenKhRoot, "OpenKh.Tools.ModsManager.exe"))) })
+        // El boton del OpenKH Mods Manager solo aparece si esta instalado (la configuracion automatica no lo trae).
+        foreach (var b in Engine.HasModsManager
+                     ? new[] { Btn("OpenKH Mods Manager", () => Launch(Path.Combine(Engine.OpenKhRoot, "OpenKh.Tools.ModsManager.exe"))) }
+                     : Array.Empty<Button>())
         {
             b.BackColor = Theme.Bg; b.Margin = new Padding(8, 12, 0, 0); tools.Controls.Add(b);
         }

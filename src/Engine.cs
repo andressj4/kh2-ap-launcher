@@ -64,14 +64,38 @@ public static class Engine
         return string.IsNullOrEmpty(v) ? null : v;
     }
 
+    /// <summary>Un OpenKH completo (con el Mods Manager) o el que instala la configuracion automatica (Apps + mods-manager.yml).</summary>
     public static bool IsOpenKhFolder(string dir) =>
-        dir != null && File.Exists(Path.Combine(dir, "OpenKh.Tools.ModsManager.exe"));
+        dir != null && (File.Exists(Path.Combine(dir, "OpenKh.Tools.ModsManager.exe")) ||
+                        (File.Exists(Path.Combine(dir, "Apps", "OpenKh.Patcher.dll")) && File.Exists(Path.Combine(dir, "mods-manager.yml"))));
+
+    /// <summary>True si esta instalado el OpenKH Mods Manager (la configuracion automatica no lo trae).</summary>
+    public static bool HasModsManager => OpenKhRoot != null && File.Exists(Path.Combine(OpenKhRoot, "OpenKh.Tools.ModsManager.exe"));
+
+    /// <summary>Carga las DLL de OpenKH desde esta carpeta Apps (la configuracion automatica la usa antes de Init).</summary>
+    public static void UseOpenKhApps(string appsDir)
+    {
+        AppsDir = appsDir;
+        if (_resolverInstalled) return;
+        _resolverInstalled = true;
+        AssemblyLoadContext.Default.Resolving += (ctx, name) =>
+        {
+            var candidate = Path.Combine(AppsDir, name.Name + ".dll");
+            return File.Exists(candidate) ? ctx.LoadFromAssemblyPath(candidate) : null;
+        };
+    }
 
     /// <summary>Busca OpenKH cerca del .exe: la misma carpeta, una hermana "OpenKH", o la de arriba.</summary>
     static string FindOpenKh(string exeDir)
     {
+        var own = Path.Combine(exeDir, "OpenKH");
+        if (IsOpenKhFolder(exeDir)) return exeDir;
+        if (IsOpenKhFolder(own)) return own;
+        // La carpeta OpenKH que trae el zip de la release, aun sin configurar: toca la configuracion
+        // inicial (que ofrece elegir otro OpenKH), no agarrar uno cualquiera de mas arriba.
+        if (Directory.Exists(Path.Combine(own, "Apps"))) return null;
         var parent = Path.GetDirectoryName(exeDir);
-        var candidates = new List<string> { exeDir, Path.Combine(exeDir, "OpenKH") };
+        var candidates = new List<string>();
         if (parent != null)
         {
             candidates.Add(parent);
@@ -114,19 +138,9 @@ public static class Engine
 
         OpenKhRoot = Opt("openkh") ?? (SavedSetting("openkh") is { } saved && IsOpenKhFolder(saved) ? saved : null) ?? FindOpenKh(exeDir)
                      ?? throw new OpenKhNotFound(T(
-                         "No encuentro OpenKH. Elige la carpeta donde está OpenKh.Tools.ModsManager.exe (o usa --openkh=<carpeta>).",
-                         "Can't find OpenKH. Pick the folder that contains OpenKh.Tools.ModsManager.exe (or use --openkh=<folder>)."));
-        AppsDir = Path.Combine(OpenKhRoot, "Apps");
-
-        if (!_resolverInstalled)
-        {
-            _resolverInstalled = true;
-            AssemblyLoadContext.Default.Resolving += (ctx, name) =>
-            {
-                var candidate = Path.Combine(AppsDir, name.Name + ".dll");
-                return File.Exists(candidate) ? ctx.LoadFromAssemblyPath(candidate) : null;
-            };
-        }
+                         "No encuentro OpenKH. Usa la configuración automática (fastseed-cli setup o el launcher) o elige tu carpeta de OpenKH (--openkh=<carpeta>).",
+                         "Can't find OpenKH. Use the automatic setup (fastseed-cli setup or the launcher) or pick your OpenKH folder (--openkh=<folder>)."));
+        UseOpenKhApps(Path.Combine(OpenKhRoot, "Apps"));
 
         var cfgPath = Path.Combine(OpenKhRoot, "mods-manager.yml");
         if (!File.Exists(cfgPath))
@@ -243,7 +257,7 @@ public static class Engine
         if (BaseIsValid())
             return;
 
-        Log(T("Detecté un build nuevo del OpenKH Mods Manager: lo tomo como base (sin seed).", "Found a new OpenKH Mods Manager build: using it as the base (no seed)."));
+        Log(T("Detecté un build nuevo de los mods: lo tomo como base (sin seed).", "Found a new mod build: using it as the base (no seed)."));
         var seeds = EnabledSeedsInManager();
         if (seeds.Count > 0)
             throw new UserError(
@@ -641,15 +655,24 @@ public static class Engine
                 throw new UserError(T($"No se pudo descargar {repo}:\n", $"Couldn't download {repo}:\n") + err.Result.Trim());
             }
         }
-        else if (!url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
-            throw new UserError(T("Para instalar mods que no están en GitHub hace falta Git for Windows (git-scm.com).",
-                                  "Installing mods that aren't on GitHub needs Git for Windows (git-scm.com)."));
         else
         {
             // Sin git: el .zip de la rama principal (el OpenKH Mods Manager no podra actualizarlo, pero funciona igual).
+            // GitHub: zipball. Codeberg (Forgejo): archive/<rama por defecto>.zip.
             using var http = new System.Net.Http.HttpClient();
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FastSeed/1.0");
-            var bytes = http.GetByteArrayAsync($"https://api.github.com/repos/{repo}/zipball").GetAwaiter().GetResult();
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("KH2-AP-Launcher/1.2");
+            string archive;
+            if (url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
+                archive = $"https://api.github.com/repos/{repo}/zipball";
+            else if (url.StartsWith("https://codeberg.org/", StringComparison.OrdinalIgnoreCase))
+            {
+                using var info = System.Text.Json.JsonDocument.Parse(http.GetStringAsync($"https://codeberg.org/api/v1/repos/{repo}").GetAwaiter().GetResult());
+                archive = $"https://codeberg.org/{repo}/archive/{info.RootElement.GetProperty("default_branch").GetString()}.zip";
+            }
+            else
+                throw new UserError(T("Para instalar mods que no están en GitHub ni Codeberg hace falta Git for Windows (git-scm.com).",
+                                      "Installing mods that aren't on GitHub or Codeberg needs Git for Windows (git-scm.com)."));
+            var bytes = http.GetByteArrayAsync(archive).GetAwaiter().GetResult();
             var tmp = dst + ".tmp";
             if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
             using (var ms = new MemoryStream(bytes))
