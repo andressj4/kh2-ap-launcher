@@ -2,7 +2,7 @@
 // OpenKH Mods Manager.
 //
 // Como funciona:
-//   El Mods Manager, en cada build, borra la carpeta "mod" y aplica TODOS los mods
+//   El OpenKH Mods Manager, en cada build, borra la carpeta "mod" y aplica TODOS los mods
 //   (de menor a mayor prioridad). La seed siempre es el mod de mayor prioridad, asi
 //   que se aplica la ultima. Eso significa que:
 //       build completo con seed == build sin seed + aplicar la seed encima
@@ -130,7 +130,7 @@ public static class Engine
 
         var cfgPath = Path.Combine(OpenKhRoot, "mods-manager.yml");
         if (!File.Exists(cfgPath))
-            throw new UserError(T($"No encuentro {cfgPath}. Ejecuta primero el asistente del Mods Manager.", $"Can't find {cfgPath}. Run the Mods Manager setup wizard first."));
+            throw new UserError(T($"No encuentro {cfgPath}. Ejecuta primero el asistente del OpenKH Mods Manager.", $"Can't find {cfgPath}. Run the OpenKH Mods Manager setup wizard first."));
         var cfg = File.ReadAllLines(cfgPath)
             .Select(l => l.Split(':', 2))
             .Where(p => p.Length == 2)
@@ -139,7 +139,7 @@ public static class Engine
         Config = cfg;
 
         DataDir = Opt("data") ?? CfgVal("extractedGameDataPath") ?? Path.Combine(OpenKhRoot, "data");
-        // El Mods Manager compila en <compiledModPath>\<juego> (por defecto OpenKH\mod\kh2).
+        // El OpenKH Mods Manager compila en <compiledModPath>\<juego> (por defecto OpenKH\mod\kh2).
         ModDir = Opt("mod") ?? Path.Combine(CfgVal("compiledModPath") ?? Path.Combine(OpenKhRoot, "mod"), "kh2");
         Language = CfgVal("pcReleaseLanguage") ?? "en";
     }
@@ -155,7 +155,7 @@ public static class Engine
         KhProcessNames.Any(n => System.Diagnostics.Process.GetProcessesByName(n).Length > 0);
 
     /// <summary>
-    /// Abre KH2 igual que "Mod Loader -> Run Only" del Mods Manager (version PC), segun mods-manager.yml:
+    /// Abre KH2 igual que "Mod Loader -> Run Only" del OpenKH Mods Manager (version PC), segun mods-manager.yml:
     ///  - Steam con "Steam API trick" (o sin Steam): abre KINGDOM HEARTS II FINAL MIX.exe directo.
     ///  - Steam normal: quick_launch=kh2 en panacea_settings.txt + steam://rungameid/2552430.
     ///  - Epic: quick_launch=kh2 + el link de Epic.
@@ -163,18 +163,18 @@ public static class Engine
     public static void LaunchGame()
     {
         if (CfgVal("gameEdition") != "2")
-            throw new UserError(T("El Mods Manager no está configurado para la versión de PC; ábrelo desde ahí.", "The Mods Manager isn't set up for the PC version; launch the game from there."));
+            throw new UserError(T("El OpenKH Mods Manager no está configurado para la versión de PC; ábrelo desde ahí.", "The OpenKH Mods Manager isn't set up for the PC version; launch the game from there."));
         var gameDir = CfgVal("pcReleaseLocation");
         if (gameDir == null || !Directory.Exists(gameDir))
-            throw new UserError(T("No encuentro la carpeta del juego (pcReleaseLocation). Revisa el asistente del Mods Manager.", "Can't find the game folder (pcReleaseLocation). Check the Mods Manager setup wizard."));
+            throw new UserError(T("No encuentro la carpeta del juego (pcReleaseLocation). Revisa el asistente del OpenKH Mods Manager.", "Can't find the game folder (pcReleaseLocation). Check the OpenKH Mods Manager setup wizard."));
         if (GameIsRunning())
             throw new UserError(T("KH2 ya está abierto.", "KH2 is already running."));
 
         var seeds = EnabledSeedsInManager();
         if (seeds.Count > 0)
-            throw new UserError(T("El Mods Manager tiene una seed en la lista (", "The Mods Manager has a seed in its mod list (") + string.Join(", ", seeds) + T("). Quítala y haz Build antes de jugar.", "). Remove it and Build before playing."));
+            throw new UserError(T("El OpenKH Mods Manager tiene una seed en la lista (", "The OpenKH Mods Manager has a seed in its mod list (") + string.Join(", ", seeds) + T("). Quítala y haz Build antes de jugar.", "). Remove it and Build before playing."));
         if (!File.Exists(Path.Combine(ModDir, MapFileName)))
-            throw new UserError(T("No hay build de mods. Haz un Build en el Mods Manager (sin seed).", "There's no mod build. Do a Build in the Mods Manager (without a seed)."));
+            throw new UserError(T("No hay build de mods. Pulsa \"Build\".", "There's no mod build. Press \"Build\"."));
 
         var panacea = CfgVal("panaceaInstalled") == "true";
         var settings = Path.Combine(gameDir, "panacea_settings.txt");
@@ -187,7 +187,7 @@ public static class Engine
         {
             if (panacea)
             {
-                // El Mods Manager agrega la linea cada vez; aqui se reemplaza para no acumularla.
+                // El OpenKH Mods Manager agrega la linea cada vez; aqui se reemplaza para no acumularla.
                 var lines = File.ReadAllLines(settings).Where(l => !l.StartsWith("quick_launch=")).ToList();
                 lines.Add("quick_launch=kh2");
                 File.WriteAllLines(settings, lines);
@@ -212,15 +212,15 @@ public static class Engine
     {
         if (!File.Exists(Path.Combine(ModDir, MapFileName)))
             throw new UserError(
-                $"No hay un build en {ModDir}.\n" +
-                "Primero haz un build completo SIN seed en el Mods Manager (Mod Loader -> Build Only).");
+                T($"No hay un build en {ModDir}.\nPrimero pulsa \"Build\" (o Mod Loader → Build Only en el OpenKH Mods Manager, sin seed).",
+                  $"There's no build in {ModDir}.\nFirst press \"Build\" (or Mod Loader → Build Only in the OpenKH Mods Manager, without a seed)."));
     }
 
     // ------------------------------------------------------------- base / sello
 
-    // El Mods Manager reescribe patch-package-map.txt en cada build. Guardamos su
+    // El OpenKH Mods Manager reescribe patch-package-map.txt en cada build. Guardamos su
     // hash y fecha despues de cada operacion nuestra; si no coinciden, hubo un build
-    // nuevo en el Mods Manager y la "base" guardada ya no sirve.
+    // nuevo en el OpenKH Mods Manager y la "base" guardada ya no sirve.
     static string CurrentStamp()
     {
         var map = Path.Combine(ModDir, MapFileName);
@@ -243,13 +243,13 @@ public static class Engine
         if (BaseIsValid())
             return;
 
-        Log(T("Detecté un build nuevo del Mods Manager: lo tomo como base (sin seed).", "Found a new Mods Manager build: using it as the base (no seed)."));
+        Log(T("Detecté un build nuevo del OpenKH Mods Manager: lo tomo como base (sin seed).", "Found a new OpenKH Mods Manager build: using it as the base (no seed)."));
         var seeds = EnabledSeedsInManager();
         if (seeds.Count > 0)
             throw new UserError(
-                T("El Mods Manager tiene una seed activada en la lista:\n  - ", "The Mods Manager has a seed enabled in its list:\n  - ") + string.Join("\n  - ", seeds) + "\n" +
-                T("Con FastSeed las seeds NO van en el Mods Manager. Quítala de la lista (o usa \"Arreglar mods\"),\nhaz un build completo (Mod Loader -> Build Only) y vuelve a intentarlo.",
-                  "With FastSeed, seeds do NOT go in the Mods Manager. Remove it from the list (or use \"Fix mods\"),\ndo a full build (Mod Loader -> Build Only) and try again."));
+                T("El OpenKH Mods Manager tiene una seed activada en la lista:\n  - ", "The OpenKH Mods Manager has a seed enabled in its list:\n  - ") + string.Join("\n  - ", seeds) + "\n" +
+                T("Con FastSeed las seeds NO van en el OpenKH Mods Manager. Quítala de la lista (o usa \"Arreglar mods\"),\npulsa \"Build\" y vuelve a intentarlo.",
+                  "With FastSeed, seeds do NOT go in the OpenKH Mods Manager. Remove it from the list (or use \"Fix mods\"),\npress \"Build\" and try again."));
 
         if (Directory.Exists(BaseDir))
             Directory.Delete(BaseDir, true);
@@ -295,7 +295,7 @@ public static class Engine
 
     // ------------------------------------------------ arreglar / instalar mods
 
-    /// <summary>Carpeta de mods instalados de KH2 (installedModsPath del Mods Manager o OpenKH\mods).</summary>
+    /// <summary>Carpeta de mods instalados de KH2 (installedModsPath del OpenKH Mods Manager o OpenKH\mods).</summary>
     public static string ModsRoot =>
         Path.Combine(CfgVal("installedModsPath") ?? Path.Combine(OpenKhRoot, "mods"), "kh2");
 
@@ -392,8 +392,8 @@ public static class Engine
     public static void SaveModList(List<string> list)
     {
         if (ModsManagerRunning())
-            throw new UserError(T("Cierra el Mods Manager primero (si está abierto, vuelve a escribir su lista al cerrarse).",
-                                  "Close the Mods Manager first (if it's open, it writes its own list back when it closes)."));
+            throw new UserError(T("Cierra el OpenKH Mods Manager primero (si está abierto, vuelve a escribir su lista al cerrarse).",
+                                  "Close the OpenKH Mods Manager first (if it's open, it writes its own list back when it closes)."));
         var file = Path.Combine(OpenKhRoot, "mods-KH2.txt");
         if (File.Exists(file))
             File.Copy(file, Path.Combine(StateDir, "mods-KH2.backup.txt"), true);
@@ -401,9 +401,216 @@ public static class Engine
         Log(T("Lista de mods guardada (copia de la anterior en state\\mods-KH2.backup.txt).", "Mod list saved (previous one backed up to state\\mods-KH2.backup.txt)."));
     }
 
-    /// <summary>Instala un mod de GitHub igual que el Mods Manager (git clone en mods\kh2\autor\repo).</summary>
-    public static void InstallMod(string repo)
+    // ------------------------------------------------------------ todos los mods
+
+    public record ModEntry(string Name, string Title, string Description, bool Enabled);
+
+    /// <summary>Todos los mods instalados: primero los activados en su orden (arriba = mas prioridad), luego el resto.</summary>
+    public static List<ModEntry> ListMods()
     {
+        var mods = InstalledMods();
+        string Desc(string name)
+        {
+            try
+            {
+                return File.ReadLines(Path.Combine(ModsRoot, name, "mod.yml")).Select(l => l.Trim())
+                    .FirstOrDefault(l => l.StartsWith("description:"))?.Substring(12).Trim().Trim('"', '\'') ?? "";
+            }
+            catch { return ""; }
+        }
+        return mods.Where(m => m.Order >= 0).OrderBy(m => m.Order)
+            .Concat(mods.Where(m => m.Order < 0).OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase))
+            .Select(m => new ModEntry(m.Name, m.Title, Desc(m.Name), m.Order >= 0)).ToList();
+    }
+
+    /// <summary>
+    /// Acepta lo mismo que el "+" del OpenKH Mods Manager: "autor/repo" (GitHub) o el link del repositorio
+    /// (GitHub, Codeberg, GitLab...). Devuelve la carpeta "autor/repo" y la URL para clonar.
+    /// </summary>
+    public static (string Repo, string Url) ParseModSource(string input)
+    {
+        var s = (input ?? "").Trim().TrimEnd('/');
+        if (s.EndsWith(".git", StringComparison.OrdinalIgnoreCase)) s = s[..^4];
+        if (Uri.TryCreate(s, UriKind.Absolute, out var uri) && (uri.Scheme == "https" || uri.Scheme == "http"))
+        {
+            var parts = uri.AbsolutePath.Trim('/').Split('/');
+            if (parts.Length >= 2)
+                return ($"{parts[0]}/{parts[1]}", $"https://{uri.Host}/{parts[0]}/{parts[1]}");
+        }
+        else
+        {
+            if (s.StartsWith("github.com/", StringComparison.OrdinalIgnoreCase)) s = s[11..];
+            var parts = s.Split('/');
+            if (parts.Length == 2 && parts.All(p => p.Length > 0 && !p.Any(char.IsWhiteSpace)))
+                return (s, RepoUrl(s));
+        }
+        throw new UserError(T("Escribe el mod como autor/repo (p. ej. KH2FM-Mods-Num/GoA-ROM-Edition) o pega el link del repositorio.",
+                              "Enter the mod as author/repo (e.g. KH2FM-Mods-Num/GoA-ROM-Edition) or paste the repository link."));
+    }
+
+    // Adapted from OpenKH, OpenKh.Tools.ModsManager/Services/ModsService.cs (InstallModFromZip, InstallModFromLua),
+    // Apache License 2.0. Changes: KH2 only (.kh2pcpatch; no .kh1pcpatch/.compcpatch/.bbspcpatch/.dddpcpatch), also accepts a .zip whose mod.yml is inside a single folder, rejects
+    // entries that would land outside the mod folder, removes a half-installed mod on error, and asks
+    // before overwriting through an exception instead of a MessageBox.
+    /// <summary>
+    /// Instala un mod desde un archivo, con las mismas reglas que el OpenKH Mods Manager (ModsService.InstallModFromZip/Lua):
+    ///  - .zip con mod.yml (en la raiz, o dentro de una unica carpeta);
+    ///  - .kh2pcpatch (zip "paquete/archivo"; se genera el mod.yml con un asset "copy" por archivo);
+    ///  - .lua (script suelto; se genera un mod.yml que lo copia a scripts/).
+    /// Queda en mods\kh2\&lt;nombre del archivo&gt;. Devuelve ese nombre.
+    /// </summary>
+    public static string InstallModFromFile(string file, bool overwrite = false)
+    {
+        if (!File.Exists(file)) throw new UserError(T("No existe el archivo: ", "File not found: ") + file);
+        var ext = Path.GetExtension(file).ToLowerInvariant();
+        if (ext is ".kh1pcpatch" or ".compcpatch" or ".bbspcpatch" or ".dddpcpatch")
+            throw new UserError(T("Este launcher es solo para KH2: ese parche es de otro juego. Instálalo con el OpenKH Mods Manager.",
+                                  "This launcher is for KH2 only: that patch is for another game. Install it with the OpenKH Mods Manager."));
+        if (ext is not (".zip" or ".kh2pcpatch" or ".lua"))
+            throw new UserError(T("Solo se pueden instalar .zip, .kh2pcpatch o .lua.", "Only .zip, .kh2pcpatch or .lua files can be installed."));
+        var name = Path.GetFileNameWithoutExtension(file).Trim();
+        var dst = Path.Combine(ModsRoot, name);
+        if (Directory.Exists(dst))
+        {
+            if (!overwrite) throw new ModExists(name);
+            Directory.Delete(dst, true);
+        }
+        Log(T($"Instalando {Path.GetFileName(file)}...", $"Installing {Path.GetFileName(file)}..."));
+        try
+        {
+            Directory.CreateDirectory(dst);
+            if (ext == ".lua") InstallLua(file, dst, name);
+            else InstallZip(file, dst, name, ext == ".kh2pcpatch");
+        }
+        catch
+        {
+            try { Directory.Delete(dst, true); } catch { }
+            throw;
+        }
+        Log(T($"{name} instalado.", $"{name} installed."));
+        return name;
+    }
+
+    public sealed class ModExists : UserError
+    {
+        public string Name { get; }
+        public ModExists(string name) : base(T($"Ya hay un mod llamado \"{name}\".", $"A mod named \"{name}\" already exists.")) => Name = name;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void InstallZip(string file, string dst, string name, bool pcPatch)
+    {
+        using var zip = System.IO.Compression.ZipFile.OpenRead(file);
+        var entries = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToList();
+        string Norm(string p) => p.Replace('\\', '/');
+
+        if (!pcPatch)
+        {
+            // mod.yml en la raiz (lo que pide el OpenKH Mods Manager) o dentro de una sola carpeta (zip de GitHub, etc.).
+            var yml = entries.FirstOrDefault(e => Norm(e.FullName).Equals("mod.yml", StringComparison.OrdinalIgnoreCase))
+                   ?? entries.Where(e => Norm(e.FullName).Count(ch => ch == '/') == 1 && e.Name.Equals("mod.yml", StringComparison.OrdinalIgnoreCase))
+                             .SingleOrDefault();
+            if (yml == null)
+                throw new UserError(T("Ese .zip no es un mod de OpenKH (no tiene mod.yml).", "That .zip isn't an OpenKH mod (it has no mod.yml)."));
+            var prefix = Norm(yml.FullName)[..^"mod.yml".Length];
+            foreach (var e in entries.Where(e => Norm(e.FullName).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                Extract(e, dst, Norm(e.FullName)[prefix.Length..]);
+            return;
+        }
+
+        // .kh2pcpatch: cada entrada es "paquete/ruta" (o "paquete/original/ruta"); igual que el OpenKH Mods Manager.
+        var metadata = new OpenKh.Patcher.Metadata
+        {
+            Title = name + " (KH2PCPATCH)", Game = "kh2", OriginalAuthor = "Unknown",
+            Description = "This is an automatically generated metadata for this KH2PCPATCH Modification.",
+            Assets = new List<OpenKh.Patcher.AssetFile>()
+        };
+        foreach (var e in entries)
+        {
+            var full = e.FullName;
+            var parts = full.Split(full.Contains('/') ? '/' : '\\');
+            var rel = string.Join("\\", parts.Skip(full.Contains("original") ? 2 : 1));
+            Extract(e, dst, rel);
+            metadata.Assets.Add(new OpenKh.Patcher.AssetFile
+            {
+                Method = "copy", Name = rel, Package = parts[0], Platform = "pc",
+                Source = new List<OpenKh.Patcher.AssetFile> { new() { Name = rel } }
+            });
+        }
+        File.WriteAllText(Path.Combine(dst, "mod.yml"), metadata.ToString());
+    }
+
+    static void Extract(System.IO.Compression.ZipArchiveEntry e, string root, string rel)
+    {
+        var rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(Path.Combine(root, rel));
+        if (!full.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase))   // nada de "..\" fuera de la carpeta del mod
+            throw new UserError(T("El archivo tiene rutas no válidas: ", "The file has invalid paths: ") + e.FullName);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        e.ExtractToFile(full, true);
+    }
+
+    static void InstallLua(string file, string dst, string name)
+    {
+        var fileName = Path.GetFileName(file);
+        File.Copy(file, Path.Combine(dst, fileName));
+        string title = name, author = null, description = null;
+        foreach (var line in File.ReadLines(file))
+        {
+            if (!line.Contains("LUAGUI")) continue;
+            var value = "\"" + line[(line.IndexOf('=') + 1)..].Replace("\"", "").Replace("'", "").Trim() + "\"";
+            switch (string.Concat(line.Take(11)))
+            {
+                case "LUAGUI_NAME": title = value; break;
+                case "LUAGUI_AUTH": author = value; break;
+                case "LUAGUI_DESC": description = value; break;
+            }
+        }
+        description ??= "This is an automatically generated metadata for a Lua Zip Mod";
+        File.WriteAllText(Path.Combine(dst, "mod.yml"),
+            $"title: {title}\r\n{(author != null ? $"author: {author}\r\n" : "")}description: {description}\r\n" +
+            $"assets:\r\n- name: scripts/{fileName}\r\n  method: copy\r\n  source:\r\n  - name: {fileName}");
+    }
+
+    /// <summary>
+    /// Instala un mod (autor/repo o link) y lo activa. Los de Archipelago quedan en su sitio;
+    /// cualquier otro va arriba de la lista, como hace el OpenKH Mods Manager. Devuelve "autor/repo".
+    /// </summary>
+    public static string InstallAndEnable(string input, bool overwrite = false)
+    {
+        if (ModsManagerRunning())
+            throw new UserError(T("Cierra el OpenKH Mods Manager primero (si está abierto, vuelve a escribir su lista al cerrarse).",
+                                  "Close the OpenKH Mods Manager first (if it's open, it writes its own list back when it closes)."));
+        string repo;
+        if (File.Exists(input)) repo = InstallModFromFile(input, overwrite);
+        else
+        {
+            (repo, var url) = ParseModSource(input);
+            InstallMod(repo, url);
+        }
+        if (ApMods.Any(k => k.Repo.Equals(repo, StringComparison.OrdinalIgnoreCase)))
+        {
+            var (list, changes) = PlanModFixes(new[] { repo });
+            SaveModList(list);
+            foreach (var ch in changes) Log("✔ " + ch);
+        }
+        else
+        {
+            var list = EnabledMods();
+            if (!list.Any(l => l.Equals(repo, StringComparison.OrdinalIgnoreCase)))
+            {
+                list.Insert(0, repo);
+                SaveModList(list);
+                Log(T($"✔ {repo} activado (arriba de la lista).", $"✔ {repo} enabled (top of the list)."));
+            }
+        }
+        return repo;
+    }
+
+    /// <summary>Instala un mod de GitHub igual que el OpenKH Mods Manager (git clone en mods\kh2\autor\repo).</summary>
+    public static void InstallMod(string repo, string url = null)
+    {
+        url ??= RepoUrl(repo);
         var dst = Path.Combine(ModsRoot, repo.Replace('/', Path.DirectorySeparatorChar));
         if (File.Exists(Path.Combine(dst, "mod.yml")))
         {
@@ -411,10 +618,10 @@ public static class Engine
             return;
         }
         if (Directory.Exists(dst) && Directory.EnumerateFileSystemEntries(dst).Any())
-            throw new UserError(T($"La carpeta {dst} ya existe pero no tiene mod.yml. Bórrala o instala el mod desde el Mods Manager.",
-                                  $"Folder {dst} exists but has no mod.yml. Delete it or install the mod from the Mods Manager."));
+            throw new UserError(T($"La carpeta {dst} ya existe pero no tiene mod.yml. Bórrala o instala el mod desde el OpenKH Mods Manager.",
+                                  $"Folder {dst} exists but has no mod.yml. Delete it or install the mod from the OpenKH Mods Manager."));
         Directory.CreateDirectory(Path.GetDirectoryName(dst));
-        Log(T($"Descargando {repo} de GitHub...", $"Downloading {repo} from GitHub..."));
+        Log(T($"Descargando {url} ...", $"Downloading {url} ..."));
 
         var git = FindGit();
         if (git != null)
@@ -423,7 +630,7 @@ public static class Engine
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true
             };
-            foreach (var a in new[] { "clone", "--recurse-submodules", RepoUrl(repo), dst }) psi.ArgumentList.Add(a);
+            foreach (var a in new[] { "clone", "--recurse-submodules", url, dst }) psi.ArgumentList.Add(a);
             using var p = System.Diagnostics.Process.Start(psi);
             var err = p.StandardError.ReadToEndAsync();
             p.StandardOutput.ReadToEnd();
@@ -434,9 +641,12 @@ public static class Engine
                 throw new UserError(T($"No se pudo descargar {repo}:\n", $"Couldn't download {repo}:\n") + err.Result.Trim());
             }
         }
+        else if (!url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
+            throw new UserError(T("Para instalar mods que no están en GitHub hace falta Git for Windows (git-scm.com).",
+                                  "Installing mods that aren't on GitHub needs Git for Windows (git-scm.com)."));
         else
         {
-            // Sin git: el .zip de la rama principal (el Mods Manager no podra actualizarlo, pero funciona igual).
+            // Sin git: el .zip de la rama principal (el OpenKH Mods Manager no podra actualizarlo, pero funciona igual).
             using var http = new System.Net.Http.HttpClient();
             http.DefaultRequestHeaders.UserAgent.ParseAdd("FastSeed/1.0");
             var bytes = http.GetByteArrayAsync($"https://api.github.com/repos/{repo}/zipball").GetAwaiter().GetResult();
@@ -447,14 +657,14 @@ public static class Engine
                 za.ExtractToDirectory(tmp);
             Directory.Move(Directory.GetDirectories(tmp).Single(), dst);
             Directory.Delete(tmp, true);
-            Log(T("(Sin git instalado: el Mods Manager no podrá actualizar este mod solo.)", "(Git isn't installed: the Mods Manager won't be able to update this mod by itself.)"));
+            Log(T("(Sin git instalado: el OpenKH Mods Manager no podrá actualizar este mod solo.)", "(Git isn't installed: the OpenKH Mods Manager won't be able to update this mod by itself.)"));
         }
         if (!File.Exists(Path.Combine(dst, "mod.yml")))
             throw new UserError(T($"{repo} se descargó pero no tiene mod.yml.", $"{repo} downloaded but has no mod.yml."));
         Log(T($"{repo} instalado.", $"{repo} installed."));
     }
 
-    // Enablers vive en codeberg (lo que instala el Mods Manager); el resto en GitHub.
+    // Enablers vive en codeberg (lo que instala el OpenKH Mods Manager); el resto en GitHub.
     static string RepoUrl(string repo) =>
         repo.StartsWith("TopazTK/KH2-ArchipelagoEnablers", StringComparison.OrdinalIgnoreCase)
             ? $"https://codeberg.org/{repo}" : $"https://github.com/{repo}";
@@ -537,22 +747,22 @@ public static class Engine
 
         var seeds = EnabledSeedsInManager();
         if (seeds.Count > 0)
-            Err(T("Hay una seed activada en el Mods Manager (", "There's a seed enabled in the Mods Manager (") + string.Join(", ", seeds) + T("). Con FastSeed no va ahí: quítala y haz Build.", "). With FastSeed it doesn't go there: remove it and Build."));
+            Err(T("Hay una seed activada en el OpenKH Mods Manager (", "There's a seed enabled in the OpenKH Mods Manager (") + string.Join(", ", seeds) + T("). Con FastSeed no va ahí: quítala y haz Build.", "). With FastSeed it doesn't go there: remove it and Build."));
 
         // Build al dia con la lista de mods.
         var map = Path.Combine(ModDir, MapFileName);
         var buildMods = Path.Combine(StateDir, "buildmods.txt");
         if (!File.Exists(map))
-            Err(T("No hay build de mods. Haz Mod Loader → Build Only en el Mods Manager.", "There's no mod build. Do Mod Loader → Build Only in the Mods Manager."));
+            Err(T("No hay build de mods. Pulsa \"Build\" (o Mod Loader → Build Only en el OpenKH Mods Manager).", "There's no mod build. Press \"Build\" (or Mod Loader → Build Only in the OpenKH Mods Manager)."));
         else if (BaseIsValid() && File.Exists(buildMods))
         {
-            if (!File.ReadAllLines(buildMods).Select(l => l.Trim()).Where(l => l.Length > 0).SequenceEqual(EnabledMods()))
-                Warn(T("Cambiaste la lista de mods después del último Build: haz Build Only en el Mods Manager (sin seed).", "You changed the mod list after the last Build: do Build Only in the Mods Manager (without a seed)."));
+            if (BuildOutdated())
+                Warn(T("Cambiaste la lista de mods después del último Build: pulsa \"Build\".", "You changed the mod list after the last Build: press \"Build\"."));
             else Ok(T("El build está al día con tu lista de mods.", "The build is up to date with your mod list."));
         }
         else if (File.Exists(Path.Combine(OpenKhRoot, "mods-KH2.txt")) &&
                  File.GetLastWriteTimeUtc(Path.Combine(OpenKhRoot, "mods-KH2.txt")) > File.GetLastWriteTimeUtc(map).AddSeconds(5))
-            Warn(T("La lista de mods cambió después del último Build: haz Build Only en el Mods Manager (sin seed).", "The mod list changed after the last Build: do Build Only in the Mods Manager (without a seed)."));
+            Warn(T("La lista de mods cambió después del último Build: pulsa \"Build\".", "The mod list changed after the last Build: press \"Build\"."));
 
         // Panacea y LuaBackend en la carpeta del juego.
         var gameDir = CfgVal("pcReleaseLocation");
@@ -566,18 +776,18 @@ public static class Engine
                 if (modPath != null && Path.GetFullPath(modPath).TrimEnd('\\') .Equals(expected.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
                     Ok(T("Panacea instalado y apuntando a tus mods.", "Panacea is installed and pointing to your mods."));
                 else
-                    Err(T($"Panacea no apunta a tus mods (mod_path={modPath ?? "?"}, debería ser {expected}). Reinstala Panacea desde el asistente del Mods Manager.", $"Panacea doesn't point to your mods (mod_path={modPath ?? "?"}, should be {expected}). Reinstall Panacea from the Mods Manager setup wizard."));
+                    Err(T($"Panacea no apunta a tus mods (mod_path={modPath ?? "?"}, debería ser {expected}). Reinstala Panacea desde el asistente del OpenKH Mods Manager.", $"Panacea doesn't point to your mods (mod_path={modPath ?? "?"}, should be {expected}). Reinstall Panacea from the OpenKH Mods Manager setup wizard."));
             }
-            else Err(T("Panacea no está instalado en la carpeta del juego. Instálalo desde el asistente del Mods Manager.", "Panacea isn't installed in the game folder. Install it from the Mods Manager setup wizard."));
+            else Err(T("Panacea no está instalado en la carpeta del juego. Instálalo desde el asistente del OpenKH Mods Manager.", "Panacea isn't installed in the game folder. Install it from the OpenKH Mods Manager setup wizard."));
 
             var toml = Path.Combine(gameDir, "LuaBackend.toml");
             if (!File.Exists(Path.Combine(gameDir, "LuaBackend.dll")) || !File.Exists(toml))
-                Err(T("LuaBackend no está instalado. Instálalo desde el asistente del Mods Manager.", "LuaBackend isn't installed. Install it from the Mods Manager setup wizard."));
+                Err(T("LuaBackend no está instalado. Instálalo desde el asistente del OpenKH Mods Manager.", "LuaBackend isn't installed. Install it from the OpenKH Mods Manager setup wizard."));
             else if (!File.ReadAllText(toml).Replace('\\', '/').Contains(Path.Combine(ModDir, "scripts").Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
-                Err(T("LuaBackend no carga los scripts de tus mods (falta ", "LuaBackend doesn't load your mods' scripts (") + Path.Combine(ModDir, "scripts") + T(" en LuaBackend.toml). Configúralo desde el asistente del Mods Manager.", " is missing from LuaBackend.toml). Set it up from the Mods Manager setup wizard."));
+                Err(T("LuaBackend no carga los scripts de tus mods (falta ", "LuaBackend doesn't load your mods' scripts (") + Path.Combine(ModDir, "scripts") + T(" en LuaBackend.toml). Configúralo desde el asistente del OpenKH Mods Manager.", " is missing from LuaBackend.toml). Set it up from the OpenKH Mods Manager setup wizard."));
             else Ok(T("LuaBackend instalado y configurado.", "LuaBackend is installed and configured."));
         }
-        else Err(T("No encuentro la carpeta del juego. Revisa el asistente del Mods Manager.", "Can't find the game folder. Check the Mods Manager setup wizard."));
+        else Err(T("No encuentro la carpeta del juego. Revisa el asistente del OpenKH Mods Manager.", "Can't find the game folder. Check the OpenKH Mods Manager setup wizard."));
 
         // Script viejo de GoA en Documentos (error comun segun la guia).
         var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
@@ -640,7 +850,7 @@ public static class Engine
         File.Copy(Path.Combine(StateDir, "basemap.txt"), Path.Combine(ModDir, MapFileName), true);
         File.Delete(Path.Combine(StateDir, "current.txt"));
         SaveStamp();
-        Log(T("Seed quitada. El juego queda sin seed (igual que el último build del Mods Manager).", "Seed removed. The game is back to no seed (same as the last Mods Manager build)."));
+        Log(T("Seed quitada. El juego queda sin seed (igual que el último build del OpenKH Mods Manager).", "Seed removed. The game is back to no seed (same as the last OpenKH Mods Manager build)."));
     }
 
     // ------------------------------------------------------------------ apply
@@ -698,9 +908,8 @@ public static class Engine
         if (info.Server != null)
         {
             Log(T("El archivo trae el servidor: ", "The file includes the server: ") + info.Server);
-            RememberServer(info.FileName, info.Server);
         }
-        Log(T("Abre el juego con ▶ Jugar KH2 (o Mods Manager -> Mod Loader -> Run Only, NO Build).", "Start the game with ▶ Play KH2 (or Mods Manager -> Mod Loader -> Run Only, NOT Build)."));
+        Log(T("Abre el juego con ▶ Jugar KH2 (o OpenKH Mods Manager -> Mod Loader -> Run Only, NO Build).", "Start the game with ▶ Play KH2 (or OpenKH Mods Manager -> Mod Loader -> Run Only, NOT Build)."));
         return info;
     }
 
@@ -760,7 +969,6 @@ public static class Engine
     {
         var result = new List<SavedSeed>();
         if (!Directory.Exists(SeedsDir)) return result;
-        var servers = LoadServers();
         foreach (var file in Directory.EnumerateFiles(SeedsDir, "*.zip"))
         {
             try
@@ -789,8 +997,6 @@ public static class Engine
                     if (slots.Count == 0) continue;
                     info = new SeedInfo(seedName, null, System.IO.Path.GetFileName(file));
                 }
-                if (servers.TryGetValue(System.IO.Path.GetFileName(file), out var srv))
-                    info = info with { Server = srv };
                 result.Add(new SavedSeed(file, info, File.GetLastWriteTime(file), slots));
             }
             catch (InvalidDataException) { }
@@ -799,28 +1005,6 @@ public static class Engine
         return result.OrderByDescending(s => s.Date).ToList();
     }
 
-    // Servidor recordado por cada seed (state\servers.txt: archivo|host:puerto).
-    static Dictionary<string, string> LoadServers()
-    {
-        var f = Path.Combine(StateDir, "servers.txt");
-        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (File.Exists(f))
-            foreach (var l in File.ReadAllLines(f))
-            {
-                var i = l.LastIndexOf('|');
-                if (i > 0) d[l[..i]] = l[(i + 1)..];
-            }
-        return d;
-    }
-
-    public static void RememberServer(string seedFile, string server)
-    {
-        if (string.IsNullOrWhiteSpace(seedFile) || string.IsNullOrWhiteSpace(server)) return;
-        var d = LoadServers();
-        d[Path.GetFileName(seedFile)] = server.Trim();
-        Directory.CreateDirectory(StateDir);
-        File.WriteAllLines(Path.Combine(StateDir, "servers.txt"), d.Select(kv => kv.Key + "|" + kv.Value));
-    }
 
     /// <summary>Compara un nombre de jugador escrito por el usuario con el de la seed.</summary>
     public static bool SameName(string a, string b) => NormName(a) == NormName(b);
@@ -956,7 +1140,7 @@ public static class Engine
             metadata,
             modBase,
             2,              // PC
-            false,          // fastMode: igual que "Build" del Mods Manager
+            false,          // fastMode: igual que "Build" del OpenKH Mods Manager
             packageMap,
             "kh2",
             Language,
@@ -964,6 +1148,102 @@ public static class Engine
             new Dictionary<string, bool>());
         WriteMap(baseMapFile, packageMap);
         return info;
+    }
+
+    // ------------------------------------------------------------ build de mods
+
+    /// <summary>True si no hay build o si la lista de mods cambio desde el ultimo build que vio FastSeed.</summary>
+    public static bool BuildOutdated()
+    {
+        if (!File.Exists(Path.Combine(ModDir, MapFileName))) return true;
+        var buildMods = Path.Combine(StateDir, "buildmods.txt");
+        var list = Path.Combine(OpenKhRoot, "mods-KH2.txt");
+        if (!BaseIsValid() || !File.Exists(buildMods))   // build hecho en el OpenKH Mods Manager: se compara por fecha
+            return File.Exists(list) && File.GetLastWriteTimeUtc(list) > File.GetLastWriteTimeUtc(Path.Combine(ModDir, MapFileName)).AddSeconds(5);
+        return !File.ReadAllLines(buildMods).Select(l => l.Trim()).Where(l => l.Length > 0).SequenceEqual(EnabledMods());
+    }
+
+    // Adapted from OpenKH, OpenKh.Tools.ModsManager/Services/ModsService.cs (RunPatcherAsync), Apache License 2.0.
+    // Changes: KH2 only (game "kh2", PC), runs outside the OpenKH Mods Manager, refuses to build with KH2 open or a seed in the list,
+    // skips mods missing from disk, reports progress, and re-applies the installed seed afterwards.
+    /// <summary>
+    /// Igual que "Mod Loader → Build Only" del OpenKH Mods Manager (ModsService.RunPatcherAsync de OpenKH):
+    /// borra la carpeta compilada y aplica cada mod activado con OpenKh.Patcher, del de menor
+    /// prioridad (abajo en la lista) al de mayor, y escribe patch-package-map.txt.
+    /// Despues vuelve a aplicar la seed que estaba instalada (si su .zip sigue en Seeds).
+    /// </summary>
+    public static void BuildMods(Action<int, int, string> progress = null)
+    {
+        if (GameIsRunning())
+            throw new UserError(T("Cierra KH2 antes de hacer el Build.", "Close KH2 before building."));
+        var seeds = EnabledSeedsInManager();
+        if (seeds.Count > 0)
+            throw new UserError(T("Hay una seed en la lista de mods (", "There's a seed in the mod list (") + string.Join(", ", seeds) +
+                                T("). Usa \"Arreglar mods\" para sacarla antes del Build.", "). Use \"Fix mods\" to remove it before building."));
+
+        // Mismo filtro que el OpenKH Mods Manager: solo los activados que existen en la carpeta de mods.
+        var mods = EnabledMods().Where(m => File.Exists(Path.Combine(ModsRoot, m, "mod.yml"))).ToList();
+        foreach (var missing in EnabledMods().Except(mods))
+            Log(T($"Se omite {missing}: no está en la carpeta de mods.", $"Skipping {missing}: it's not in the mods folder."));
+        if (mods.Count == 0)
+            throw new UserError(T("No hay mods activados para compilar.", "There are no enabled mods to build."));
+
+        var reapply = CurrentSeed();
+        var reapplyPath = reapply == null ? null : Path.Combine(SeedsDir, reapply.FileName);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+
+        if (Directory.Exists(ModDir))
+        {
+            try { Directory.Delete(ModDir, true); }
+            catch (Exception e) { Log(T("No se pudo limpiar del todo la carpeta compilada: ", "Couldn't fully clean the compiled folder: ") + e.Message); }
+        }
+        Directory.CreateDirectory(ModDir);
+        // El estado de FastSeed apuntaba al build anterior: se invalida (EnsureBase tomara el nuevo).
+        File.Delete(Path.Combine(StateDir, "stamp.txt"));
+        File.Delete(Path.Combine(StateDir, "current.txt"));
+
+        var packageMap = new ConcurrentDictionary<string, string>();
+        for (var i = mods.Count - 1; i >= 0; i--)
+        {
+            var n = mods.Count - i;
+            progress?.Invoke(n, mods.Count, mods[i]);
+            Log(T($"Build {n}/{mods.Count}: {mods[i]}", $"Building {n}/{mods.Count}: {mods[i]}"));
+            PatchMod(Path.Combine(ModsRoot, mods[i]), packageMap);
+        }
+        using (var w = new StreamWriter(Path.Combine(ModDir, MapFileName)))
+            foreach (var entry in packageMap)
+                w.WriteLine(entry.Key + MapSeparator + entry.Value);
+
+        Log(T($"Build listo en {sw.Elapsed.TotalMinutes:0.0} min.", $"Build finished in {sw.Elapsed.TotalMinutes:0.0} min."));
+        EnsureBase();
+
+        if (reapplyPath != null && File.Exists(reapplyPath))
+        {
+            Log(T("Volviendo a aplicar tu seed...", "Re-applying your seed..."));
+            Apply(reapplyPath, reapply.Slot);
+        }
+        else if (reapply != null)
+            Log(T("La seed que tenías ya no está en Seeds: instálala otra vez.", "Your previous seed is no longer in Seeds: install it again."));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void PatchMod(string modPath, ConcurrentDictionary<string, string> packageMap)
+    {
+        OpenKh.Patcher.Metadata metadata;
+        using (var s = File.OpenRead(Path.Combine(modPath, "mod.yml")))
+            metadata = OpenKh.Patcher.Metadata.Read(s);
+        new OpenKh.Patcher.PatcherProcessor().Patch(
+            Path.Combine(DataDir, "kh2"),
+            ModDir,
+            metadata,
+            modPath,
+            2,              // PC
+            false,          // fastMode: "Build Only" del OpenKH Mods Manager usa false
+            packageMap,
+            "kh2",
+            Language,
+            false,
+            new Dictionary<string, bool>());
     }
 
     // ------------------------------------------------------------ package map
@@ -1006,12 +1286,12 @@ public static class Engine
     public static string StatusText()
     {
         if (!File.Exists(Path.Combine(ModDir, MapFileName)))
-            return T("No hay build. Haz un Build en el Mods Manager (sin seed).", "No build yet. Do a Build in the Mods Manager (without a seed).");
+            return T("No hay build. Pulsa \"Build\" en el panel de mods.", "No build yet. Press \"Build\" in the mods panel.");
         var seeds = EnabledSeedsInManager();
         if (seeds.Count > 0)
-            return T("OJO: el Mods Manager tiene una seed en la lista (", "Careful: the Mods Manager has a seed in its list (") + string.Join(", ", seeds) + T("). Quítala y haz Build.", "). Remove it and Build.");
+            return T("OJO: el OpenKH Mods Manager tiene una seed en la lista (", "Careful: the OpenKH Mods Manager has a seed in its list (") + string.Join(", ", seeds) + T("). Quítala y haz Build.", "). Remove it and Build.");
         if (!BaseIsValid())
-            return T("Build nuevo del Mods Manager, sin seed aplicada.", "New Mods Manager build, no seed applied.");
+            return T("Build nuevo del OpenKH Mods Manager, sin seed aplicada.", "New OpenKH Mods Manager build, no seed applied.");
         var cur = CurrentSeed();
         if (cur == null) return T("Sin seed.", "No seed.");
         return T("Seed aplicada: ", "Seed applied: ") + (cur.Slot != null ? $"{cur.Slot} (seed {cur.SeedName ?? "?"})" : cur.FileName);

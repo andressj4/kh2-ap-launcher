@@ -2,27 +2,33 @@
 
 A small Windows launcher for playing **Kingdom Hearts II Final Mix (PC)** in **[Archipelago](https://archipelago.gg)** multiworlds with the **OpenKH Mods Manager**.
 
-It installs your seed in **2–3 seconds** without rebuilding all your mods. It also launches the game and checks that your mod setup is right.
+> **Kingdom Hearts II only.** The OpenKH Mods Manager also supports other games (KH1, Re:Chain of Memories, Birth by Sleep, Dream Drop Distance); this launcher only works with KH2, its `kh2` mod list and KH2 mods (`.kh2pcpatch`).
+
+It installs your seed in **2–3 seconds** without rebuilding all your mods. It also manages and builds your mods, launches the game and checks that your setup is right, so after the first setup you don't need to open the OpenKH Mods Manager.
 
 ![Screenshot](docs/screenshot.png)
 
 ## Features
 
-- **Install a seed in seconds.** It skips the Mods Manager "Build", which redoes every mod (tens of GB) each time you change seeds.
+- **Install a seed in seconds.** It skips the OpenKH Mods Manager "Build", which redoes every mod (tens of GB) each time you change seeds.
   - It uses OpenKH's own patcher.
   - It only touches the files the seed changes, and restores them when you switch seeds.
 - **Download from a room link.** Works with [archipelago.gg](https://archipelago.gg) rooms and Ionium lobbies (`ap-lobby.ionium.us/room/...`). It picks your file by player name.
 - **Install from a .zip.** Use your own KH2 `.zip`, or the full `AP_xxxx.zip` of the generation (it extracts yours by name). You can also drag and drop it onto the window.
 - **My seeds.** Every seed you install is kept in a list. Double-click switches to it. Right-click lets you copy the server or name, show the file, or delete it.
 - **Seed check (optional).** Connects to the Archipelago server and confirms the installed seed is the one running there, and that it is yours.
-- **▶ Play KH2.** Starts the game with your mods, exactly like *Mod Loader → Run Only*, without opening the Mods Manager.
+- **▶ Play KH2.** Starts the game with your mods, exactly like *Mod Loader → Run Only*, without opening the OpenKH Mods Manager.
 - **Mod check.** Verifies:
   - the required Archipelago mods are installed, enabled and in the right priority order;
   - Panacea and LuaBackend are installed;
   - the build is up to date;
   - there are no leftover GoA scripts.
-- **Fix mods.** One click reorders the list (GoA ROM last), enables required mods, removes seeds from the Mods Manager list and disables conflicting mods. It shows the changes first and keeps a backup.
-- **Install mods.** Downloads missing Archipelago mods, including the optional ones, the same way the Mods Manager does (git clone).
+- **Fix mods.** One click reorders the list (GoA ROM last), enables required mods, removes seeds from the OpenKH Mods Manager list and disables conflicting mods. It shows the changes first and keeps a backup.
+- **Install AP mods.** Downloads missing Archipelago mods, including the optional ones, the same way the OpenKH Mods Manager does (git clone).
+- **My mods.** All your mods, like the OpenKH Mods Manager list: enable/disable, change priority, uninstall, and install **any** mod:
+  - from GitHub/Codeberg (`author/repo` or the repository link);
+  - from a file: `.zip` with a `mod.yml`, `.kh2pcpatch` or `.lua` (button or drag and drop).
+- **Build.** Builds your mods exactly like the OpenKH Mods Manager's *Mod Loader → Build Only*, then re-applies your seed. It turns gold when your mod list changed since the last build.
 - **Languages.** English by default; Spanish with the flag buttons.
 
 The launcher does **not** start the KH2 Client or PopTracker. Open those yourself, from wherever you keep them.
@@ -35,10 +41,10 @@ The launcher does **not** start the KH2 Client or PopTracker. Open those yoursel
 |---|---|
 | Windows 10 / 11 | |
 | Kingdom Hearts HD 1.5+2.5 ReMIX (PC, Steam or Epic) | |
-| [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64) | Needed by both the Mods Manager and this launcher |
+| [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64) | Needed by both the OpenKH Mods Manager and this launcher |
 | [OpenKH Mods Manager](https://github.com/OpenKH/OpenKh/releases) | Set up with its wizard: PC release, Panacea, Lua Backend, extracted game data |
 | [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) | Includes the **KH2 Client** |
-| [Git for Windows](https://git-scm.com/download/win) *(optional)* | Lets the Mods Manager update the mods that this launcher installs |
+| [Git for Windows](https://git-scm.com/download/win) *(optional)* | Lets the OpenKH Mods Manager update the mods that this launcher installs |
 | [PopTracker](https://github.com/black-sliver/PopTracker/releases) + KH2 AP pack *(optional)* | Item tracker |
 
 > **Tip:** keep the OpenKH folder on the **same drive as the game**, and **never inside OneDrive**.
@@ -91,9 +97,9 @@ This guide is adapted from the [KH2 Randomizer Panacea / Mod Loader guide](https
 
 ### 5. Install the mods
 
-The **Archipelago mods** panel shows what is missing. Close the Mods Manager, then:
+The **Archipelago mods** panel shows what is missing. Close the OpenKH Mods Manager, then:
 
-1. Click **Install mods…** and tick what you want. Required mods are ticked by default.
+1. Click **Install AP mods…** and tick what you want. Required mods are ticked by default.
 
    | Mod | What it does | |
    |---|---|---|
@@ -106,10 +112,12 @@ The **Archipelago mods** panel shows what is missing. Close the Mods Manager, th
    > If you use `equations19/auto-save` or `soft-reset`, use **KH2-ArchipelagoEnablersLITE** instead. **Never install both Enablers**: the game won't start.
 
 2. Click **Fix mods** if it is highlighted. It puts **GoA ROM Edition at the bottom** (lowest priority), so every Archipelago mod sits above it.
-3. Open the Mods Manager (**Mods Manager** button) and run **Mod Loader → Build Only**, with **no seed in the list**. Close it when it is done.
+3. Click **Build** (it asks after installing or fixing mods). It takes a few minutes, like the OpenKH Mods Manager's *Build Only*, which you can still use instead (with **no seed in the list**).
 4. Back in the launcher, the mods panel should be **all green**.
 
-You can also do all of this by hand in the Mods Manager: *Mods → Install a new mod*, then tick and order the mods as above.
+Other mods (HD textures, 60 FPS, recolors...) go in **My mods…**: paste `author/repo` or a link, or drop a `.zip` / `.kh2pcpatch` / `.lua`. New mods go to the top of the list; order them, **Save**, then **Build**.
+
+You can also do all of this by hand in the OpenKH Mods Manager: *Mods → Install a new mod*, then tick and order the mods as above.
 
 **Recommended game settings:** 60 FPS limit, windowed or borderless (fullscreen can crash on alt-tab), and overlays off (Steam, NVIDIA, RivaTuner).
 
@@ -140,8 +148,8 @@ You can also do all of this by hand in the Mods Manager: *Mods → Install a new
 ### Switching seeds / changing mods
 
 - **Another seed:** double-click it in **My seeds**. ▶ marks the installed one. **Remove seed** goes back to no seed.
-- **Changed your mods?** Run **Build Only** in the Mods Manager (no seed), then reinstall your seed from **My seeds**.
-- **Never** add seeds to the Mods Manager list. The launcher flags it in red, and **Fix mods** removes them.
+- **Changed your mods?** Click **Build**. Your seed is re-applied afterwards. If you built in the OpenKH Mods Manager instead, reinstall your seed from **My seeds**.
+- **Never** add seeds to the OpenKH Mods Manager list. The launcher flags it in red, and **Fix mods** removes them.
 
 ### Troubleshooting
 
@@ -168,7 +176,10 @@ fastseed-cli remove                           go back to no seed
 fastseed-cli status                           show paths and the installed seed
 fastseed-cli doctor                           mod / Panacea / LuaBackend check
 fastseed-cli fixmods [--yes]                  fix the mod list
-fastseed-cli installmod <author/repo>         install a mod and enable it
+fastseed-cli installmod <author/repo | link | file> [--force]
+                                              install a mod (GitHub, Codeberg, .zip, .kh2pcpatch, .lua) and enable it
+fastseed-cli mods                             list installed mods (enabled ones in priority order)
+fastseed-cli build                            build the mods (same as Build Only) and re-apply the seed
 fastseed-cli play                             start KH2 (same as Run Only)
 
 Options: --openkh=<folder>  --lang=en|es
@@ -178,11 +189,11 @@ Put it in the same folder as `KH2-AP-Launcher.exe` so they share settings.
 
 ## How it works
 
-The Mods Manager **Build** writes every enabled mod into `OpenKH\mod\kh2`, which Panacea loads when the game starts.
+A **Build** writes every enabled mod into `OpenKH\mod\kh2`, which Panacea loads when the game starts. The launcher's **Build** does the same as the OpenKH Mods Manager's (`ModsService.RunPatcherAsync` in OpenKH): it clears that folder, applies each enabled mod with `OpenKh.Patcher` from the lowest priority to the highest, and writes `patch-package-map.txt`.
 
 The launcher takes that build as a **base** (with no seed) and patches only the seed on top of it, using `OpenKh.Patcher` from your OpenKH install. Before overwriting a file it saves the original, so switching seeds puts the base back first.
 
-When you change mods, run a new Build. The launcher notices it and uses it as the new base.
+When you change mods, run a new Build (here or in the OpenKH Mods Manager). The launcher notices it and uses it as the new base.
 
 ## Building from source
 
@@ -197,9 +208,17 @@ dotnet publish src\FastSeed.csproj  -c Release -r win-x64 --self-contained false
 
 ## Credits
 
-- [OpenKH](https://github.com/OpenKH/OpenKh): Mods Manager, Panacea and the patcher this tool uses.
+- [OpenKH](https://github.com/OpenKH/OpenKh): OpenKH Mods Manager, Panacea and the patcher this tool uses.
 - [KH2 Randomizer](https://github.com/tommadness/KH2Randomizer) team: GoA ROM Edition and the setup guides.
 - [Archipelago](https://github.com/ArchipelagoMW/Archipelago), JaredWeakStrike (APCompanion, AP_QOL), TopazTK (Archipelago Enablers).
 - [Ionium Archipelago lobby](https://github.com/ionium-ap/Archipelago-lobby).
 
 This project isn't affiliated with Square Enix, Disney, OpenKH or Archipelago.
+
+## License
+
+This project is a derivative work of [OpenKH](https://github.com/OpenKH/OpenKh) and, like OpenKH, is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+- The mod **Build** and installing mods from `.zip` / `.kh2pcpatch` / `.lua` are adapted from the OpenKH Mods Manager (`OpenKh.Tools.ModsManager/Services/ModsService.cs`), limited to Kingdom Hearts II. The changes are described in comments next to that code in `src/Engine.cs`.
+- No OpenKH binaries are included in this repository or in the releases: `OpenKh.Patcher.dll` is loaded at runtime from your own OpenKH installation.
+- "OpenKH" is the name of the OpenKH project; this launcher is not an official OpenKH product.

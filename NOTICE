@@ -1,0 +1,17 @@
+KH2 AP Launcher
+Copyright 2026 KH2 AP Launcher contributors
+
+This product is a derivative work of OpenKH and includes logic adapted from
+the OpenKH Mods Manager (OpenKh.Tools.ModsManager/Services/ModsService.cs):
+the mod build (RunPatcherAsync) and installing mods from .zip, .kh2pcpatch
+and .lua files (InstallModFromZip, InstallModFromLua), limited to
+Kingdom Hearts II (the OpenKH Mods Manager also supports other games).
+
+-------------------------------------------------------------------------------
+NOTICE file of OpenKH:
+OpenKH - Open Kingdom Hearts Research and Development
+Copyright 2019-2022 OpenKH Team and Contributors
+
+This product includes software developed at
+The OpenKH GitHub Repository (https://git.openkh.dev/).
+

@@ -7,7 +7,10 @@
 //   FastSeed status                        muestra el estado
 //   FastSeed doctor                        revisa mods / Panacea / LuaBackend
 //   FastSeed fixmods [--yes]               arregla la lista de mods (orden, obligatorios, conflictos)
-//   FastSeed installmod <autor/repo>       instala un mod de GitHub y lo activa
+//   FastSeed installmod <autor/repo|link|archivo> [--force]
+//                                          instala un mod (GitHub, Codeberg, .zip, .kh2pcpatch, .lua) y lo activa
+//   FastSeed build                         compila los mods (igual que Build Only) y reaplica la seed
+//   FastSeed mods                          lista los mods instalados (activados en orden de prioridad)
 //   FastSeed play                          abre KH2 (igual que Run Only)
 //   --lang=es|en                           idioma (por defecto el de la interfaz; ingles si no hay)
 
@@ -51,11 +54,19 @@ internal static class Program
                 }
                 case "installmod":
                 {
-                    if (positional.Count < 2) throw new UserError("FastSeed installmod <autor/repo>");
-                    Engine.InstallMod(positional[1]);
-                    var (list, changes) = Engine.PlanModFixes(new[] { positional[1] });
-                    Engine.SaveModList(list);
-                    foreach (var ch in changes) Console.WriteLine("- " + ch);
+                    if (positional.Count < 2) throw new UserError("FastSeed installmod <author/repo | link | file.zip/.kh2pcpatch/.lua> [--force]");
+                    Engine.InstallAndEnable(positional[1], args.Contains("--force"));
+                    Console.WriteLine(Engine.T("Ahora haz el Build: FastSeed build", "Now build: FastSeed build"));
+                    break;
+                }
+                case "build":
+                    Engine.BuildMods();
+                    break;
+                case "mods":
+                {
+                    var i = 0;
+                    foreach (var m in Engine.ListMods())
+                        Console.WriteLine((m.Enabled ? $"{++i,3}. " : "  -  ") + m.Name + (m.Title != m.Name ? $"  ({m.Title})" : ""));
                     break;
                 }
                 case "play":

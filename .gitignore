@@ -5,3 +5,4 @@ Seeds/
 *.log
 *.user
 .vs/
+_test/

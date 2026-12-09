@@ -20,7 +20,7 @@ internal static class UiProgram
             try { Engine.Init(args); break; }
             catch (OpenKhNotFound e)
             {
-                // Primera vez en una carpeta nueva: preguntar donde esta el Mods Manager y recordarlo.
+                // Primera vez en una carpeta nueva: preguntar donde esta el OpenKH Mods Manager y recordarlo.
                 MessageBox.Show(e.Message, "KH2 Archipelago", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 using var dlg = new OpenFileDialog
                 {
@@ -109,7 +109,7 @@ public sealed class MainForm : Form
         play.BackColor = Theme.Bg;
         var tools = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Anchor = AnchorStyles.Right | AnchorStyles.Top, Margin = Padding.Empty };
         foreach (var b in new[] {
-                     Btn("Mods Manager", () => Launch(Path.Combine(Engine.OpenKhRoot, "OpenKh.Tools.ModsManager.exe"))) })
+                     Btn("OpenKH Mods Manager", () => Launch(Path.Combine(Engine.OpenKhRoot, "OpenKh.Tools.ModsManager.exe"))) })
         {
             b.BackColor = Theme.Bg; b.Margin = new Padding(8, 12, 0, 0); tools.Controls.Add(b);
         }
@@ -292,19 +292,12 @@ public sealed class MainForm : Form
         var miPlay = Item(T("Instalar y jugar", "Install and play"), async () => { if (SelectedSeed() is { } s) await InstallSaved(s, play: true); });
         var miServer = Item(T("Copiar servidor", "Copy server"), () => Copy(SelectedSeed()?.Info.Server, T("Servidor", "Server")));
         var miSlot = Item(T("Copiar nombre del jugador", "Copy player name"), () => Copy(SelectedSeed()?.Info.Slot, T("Nombre", "Name")));
-        var miSetServer = Item(T("Guardar el servidor de la izquierda para esta seed", "Save the server on the left for this seed"), () =>
-        {
-            if (SelectedSeed() is not { } s) return;
-            if (txtServer.Text.Trim().Length == 0) { LogLine(T("Escribe primero el servidor.", "Enter the server first.")); return; }
-            Engine.RememberServer(s.Path, txtServer.Text.Trim());
-            LogLine(T($"Servidor {txtServer.Text.Trim()} guardado para {Path.GetFileName(s.Path)}.", $"Server {txtServer.Text.Trim()} saved for {Path.GetFileName(s.Path)}."));
-            RefreshSeeds();
-        });
+
         var miShow = Item(T("Mostrar en la carpeta", "Show in folder"), () => { if (SelectedSeed() is { } s) Process.Start("explorer.exe", $"/select,\"{s.Path}\""); });
         var miDelete = Item(T("Borrar (a la papelera)", "Delete (to Recycle Bin)"), () => { if (SelectedSeed() is { } s) DeleteSaved(s); });
         miDelete.ForeColor = Theme.Err;
         miDelete.ShortcutKeyDisplayString = T("Supr", "Del");
-        menu.Items.AddRange(new ToolStripItem[] { miInstall, miPlay, new ToolStripSeparator(), miServer, miSlot, miSetServer, miShow, new ToolStripSeparator(), miDelete });
+        menu.Items.AddRange(new ToolStripItem[] { miInstall, miPlay, new ToolStripSeparator(), miServer, miSlot, miShow, new ToolStripSeparator(), miDelete });
         menu.Opening += (_, e) =>
         {
             var s = SelectedSeed();
@@ -373,7 +366,7 @@ public sealed class MainForm : Form
         lvSeeds.FillLastColumn();
     }
 
-    async Task InstallSaved(Engine.SavedSeed s, bool play)
+    async Task InstallSaved(Engine.SavedSeed s, bool play, bool keepServer = false)
     {
         if (!s.IsFull && s.Info.Slot != null)
             txtSlot.Text = s.Info.Slot;
@@ -384,7 +377,7 @@ public sealed class MainForm : Form
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        if (s.Info.Server != null)
+        if (s.Info.Server != null && !keepServer)
             txtServer.Text = s.Info.Server;
         var before = Engine.CurrentSeed()?.FileName;
         if (before != null && before.Equals(Path.GetFileName(s.Path), StringComparison.OrdinalIgnoreCase) && !s.IsFull)
@@ -423,10 +416,18 @@ public sealed class MainForm : Form
         cMods = new Card(T("Mods de Archipelago", "Archipelago mods"), fill: true) { Margin = new Padding(0) };
         lvMods.Columns.Add("", 560);
         lvMods.SmallImageList = new ImageList { ImageSize = new Size(1, 26) };
+        btnBuild = (FlatBtn)Btn("Build", async () => await BuildNow(), busy: true);
         btnFixMods = (FlatBtn)Btn(T("Arreglar mods", "Fix mods"), FixMods, busy: true);
-        btnInstallMods = (FlatBtn)Btn(T("Instalar mods…", "Install mods…"), async () => await InstallModsDialog(), busy: true);
-        var buttons = Flow(btnFixMods, btnInstallMods, Btn(T("Revisar de nuevo", "Check again"), () => RefreshMods(force: true)));
+        btnInstallMods = (FlatBtn)Btn(T("Instalar mods AP…", "Install AP mods…"), async () => await InstallModsDialog(), busy: true);
+        var btnAllMods = Btn(T("Mis mods…", "My mods…"), async () => await ModsDialog(), busy: true);
+        var btnRecheck = Btn("⟳", () => RefreshMods(force: true));
+        var buttons = Flow(btnBuild, btnFixMods, btnInstallMods, btnAllMods, btnRecheck);
         buttons.Dock = DockStyle.Bottom;
+        new ToolTip().SetToolTip(btnBuild, T("Compila tus mods igual que \"Build Only\" del OpenKH Mods Manager y vuelve a aplicar tu seed.",
+                                             "Builds your mods like the OpenKH Mods Manager's \"Build Only\" and re-applies your seed."));
+        new ToolTip().SetToolTip(btnAllMods, T("Todos tus mods: activar, ordenar, quitar o instalar cualquiera de GitHub.",
+                                               "All your mods: enable, reorder, remove, or install any mod from GitHub."));
+        new ToolTip().SetToolTip(btnRecheck, T("Revisar de nuevo", "Check again"));
         new ToolTip().SetToolTip(btnFixMods, T("Ordena la lista (GoA ROM al final), activa los obligatorios, saca seeds y conflictos.",
                                                "Sorts the list (GoA ROM last), enables required mods, removes seeds and conflicts."));
         new ToolTip().SetToolTip(btnInstallMods, T("Descarga de GitHub los mods de Archipelago que falten (también los opcionales).",
@@ -434,33 +435,49 @@ public sealed class MainForm : Form
         cMods.Body.Controls.Add(lvMods);
         cMods.Body.Controls.Add(buttons);
         parent.Controls.Add(cMods, 0, 1);
-        // Al volver a esta ventana (p. ej. desde el Mods Manager) se revisa otra vez si cambio la lista de mods.
+        // Al volver a esta ventana (p. ej. desde el OpenKH Mods Manager) se revisa otra vez si cambio la lista de mods.
         Activated += (_, _) => { RefreshMods(force: false); RefreshSeeds(); };
     }
 
     List<Engine.SetupCheck> lastChecks = new();
-    FlatBtn btnFixMods, btnInstallMods;
+    FlatBtn btnFixMods, btnInstallMods, btnBuild;
 
-    // Despues de cambiar la lista hay que hacer Build en el Mods Manager (FastSeed no compila los mods).
-    void AfterModListChange()
+    // Despues de cambiar la lista hay que compilar los mods otra vez.
+    async void AfterModListChange()
     {
         RefreshMods(force: true);
         if (MessageBox.Show(this,
-                T("Lista de mods actualizada.\n\nAhora abre el Mods Manager y haz Mod Loader → Build Only (sin seed). " +
-                  "Después vuelve aquí y reinstala tu seed desde \"Mis seeds\" (doble clic).\n\n¿Abrir el Mods Manager?",
-                  "Mod list updated.\n\nNow open the Mods Manager and do Mod Loader → Build Only (without a seed). " +
-                  "Then come back and reinstall your seed from \"My seeds\" (double-click).\n\nOpen the Mods Manager?"),
+                T("Lista de mods actualizada.\n\nPara que el juego use los cambios hay que hacer el Build (unos minutos). ¿Hacerlo ahora?",
+                  "Mod list updated.\n\nThe game only uses the changes after a Build (a few minutes). Build now?"),
                 T("Falta el Build", "Build needed"), MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-            Launch(Path.Combine(Engine.OpenKhRoot, "OpenKh.Tools.ModsManager.exe"));
+            await BuildNow(confirm: false);
+    }
+
+    async Task BuildNow(bool confirm = true)
+    {
+        var count = Engine.ListMods().Count(m => m.Enabled);
+        if (confirm && MessageBox.Show(this,
+                T($"Se compilan tus {count} mods activados, igual que \"Build Only\" del OpenKH Mods Manager.\n" +
+                  "Tarda unos minutos y reescribe la carpeta compilada de OpenKH. Tu seed se vuelve a aplicar sola al final.\n\n¿Continuar?",
+                  $"Your {count} enabled mods will be built, same as the OpenKH Mods Manager's \"Build Only\".\n" +
+                  "It takes a few minutes and rewrites OpenKH's compiled folder. Your seed is re-applied at the end.\n\nContinue?"),
+                "Build", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+        if (!EnsureManagerClosed()) return;
+        LogLine("");
+        var ok = await Run(() => Engine.BuildMods((n, total, mod) =>
+            BeginInvoke(() => lblStatus.Text = T($"Build {n}/{total}: {mod}", $"Building {n}/{total}: {mod}"))));
+        RefreshMods(force: true);
+        if (ok) LogLine(T("✔ Build terminado. Ya puedes jugar.", "✔ Build finished. You're ready to play."));
     }
 
     bool EnsureManagerClosed()
     {
         while (Engine.ModsManagerRunning())
         {
-            if (MessageBox.Show(this, T("Cierra el Mods Manager para poder cambiar su lista de mods y pulsa Reintentar.",
-                                        "Close the Mods Manager so its mod list can be changed, then press Retry."),
-                    "Mods Manager", MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) != DialogResult.Retry)
+            if (MessageBox.Show(this, T("Cierra el OpenKH Mods Manager para poder cambiar su lista de mods y pulsa Reintentar.",
+                                        "Close the OpenKH Mods Manager so its mod list can be changed, then press Retry."),
+                    "OpenKH Mods Manager", MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) != DialogResult.Retry)
                 return false;
         }
         return true;
@@ -480,7 +497,7 @@ public sealed class MainForm : Form
             MessageBox.Show(this, msg, T("Arreglar mods", "Fix mods"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        if (MessageBox.Show(this, T("Se harán estos cambios en la lista del Mods Manager:\n\n", "These changes will be made to the Mods Manager list:\n\n") +
+        if (MessageBox.Show(this, T("Se harán estos cambios en la lista del OpenKH Mods Manager:\n\n", "These changes will be made to the OpenKH Mods Manager list:\n\n") +
                                   string.Join("\n", changes.Select(c => "• " + c)) +
                                   T("\n\n(Se guarda una copia de la lista actual.) ¿Continuar?", "\n\n(A copy of the current list is saved.) Continue?"),
                 T("Arreglar mods", "Fix mods"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
@@ -517,8 +534,8 @@ public sealed class MainForm : Form
         panel.Controls.Add(new Label
         {
             AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = Theme.Muted, Margin = new Padding(0, 0, 0, 10),
-            Text = T("Se descargan de GitHub en la carpeta de mods del Mods Manager (igual que su botón +) y se activan en el orden correcto.",
-                     "They're downloaded from GitHub into the Mods Manager's mods folder (same as its + button) and enabled in the right order.")
+            Text = T("Se descargan de GitHub en la carpeta de mods del OpenKH Mods Manager (igual que su botón +) y se activan en el orden correcto.",
+                     "They're downloaded from GitHub into the OpenKH Mods Manager's mods folder (same as its + button) and enabled in the right order.")
         });
         var boxes = new List<(CheckBox Box, Engine.KnownMod Mod, bool Installed)>();
         foreach (var (mod, order) in status)
@@ -565,6 +582,249 @@ public sealed class MainForm : Form
         else RefreshMods(force: true);
     }
 
+    // Ventana con todos los mods (como la lista del OpenKH Mods Manager): activar, ordenar, quitar e instalar.
+    async Task ModsDialog()
+    {
+        if (!EnsureManagerClosed()) return;
+        var original = Engine.ListMods().Where(m => m.Enabled).Select(m => m.Name).ToList();
+        var dirty = false;
+
+        using var dlg = new Form
+        {
+            Text = T("Mis mods", "My mods"), BackColor = Theme.Bg, ForeColor = Theme.Text, Font = Theme.Base,
+            StartPosition = FormStartPosition.CenterParent, Size = new Size(900, 640), MinimumSize = new Size(700, 460),
+            ShowInTaskbar = false, MinimizeBox = false, Padding = new Padding(16), Icon = Icon
+        };
+        dlg.HandleCreated += (_, _) => Theme.DarkTitleBar(dlg);
+
+        var list = new DarkList { Dock = DockStyle.Fill, HeaderStyle = ColumnHeaderStyle.Nonclickable };
+        list.Columns.Add("", 36);
+        list.Columns.Add("#", 40);
+        list.Columns.Add(T("Mod", "Mod"), 300);
+        list.Columns.Add(T("Carpeta", "Folder"), 300);
+        list.HandleCreated += (_, _) => Theme.DarkScrollbars(list);
+
+        static bool On(ListViewItem i) => ((ModRow)i.Tag).On;
+        static Engine.ModEntry M(ListViewItem i) => ((ModRow)i.Tag).Mod;
+        ListViewItem Item(Engine.ModEntry m, bool enabled)
+        {
+            var it = new ListViewItem(new[] { "", "", m.Title, m.Name }) { Tag = new ModRow(m, enabled), ToolTipText = m.Description };
+            return it;
+        }
+        void Renumber()
+        {
+            var n = 0;
+            list.BeginUpdate();
+            foreach (ListViewItem it in list.Items)
+            {
+                it.SubItems[0].Text = On(it) ? "☑" : "☐";
+                it.SubItems[1].Text = On(it) ? (++n).ToString() : "";
+                it.ForeColor = On(it) ? Theme.Text : Theme.Muted;
+            }
+            list.EndUpdate();
+        }
+        void Fill(string select = null)
+        {
+            list.Items.Clear();
+            foreach (var m in Engine.ListMods()) list.Items.Add(Item(m, m.Enabled));
+            Renumber();
+            if (select != null)
+                foreach (ListViewItem it in list.Items)
+                    if (M(it).Name.Equals(select, StringComparison.OrdinalIgnoreCase)) { it.Selected = true; it.EnsureVisible(); }
+        }
+        List<string> Enabled() => list.Items.Cast<ListViewItem>().Where(On).Select(i => M(i).Name).ToList();
+        ListViewItem Sel() => list.SelectedItems.Count > 0 ? list.SelectedItems[0] : null;
+
+        void Toggle(ListViewItem it)
+        {
+            if (it == null) return;
+            ((ModRow)it.Tag).On = !On(it);
+            dirty = true;
+            Renumber();
+        }
+        void Move(int delta)
+        {
+            var it = Sel();
+            if (it == null) return;
+            var i = it.Index + delta;
+            if (i < 0 || i >= list.Items.Count) return;
+            list.BeginUpdate();
+            list.Items.Remove(it);
+            list.Items.Insert(i, it);
+            it.Selected = true;
+            it.EnsureVisible();
+            list.EndUpdate();
+            dirty = true;
+            Renumber();
+        }
+        list.MouseClick += (_, e) =>
+        {
+            var hit = list.HitTest(e.Location);
+            if (hit.Item != null && hit.Item.SubItems.IndexOf(hit.SubItem) == 0) Toggle(hit.Item);
+        };
+        list.MouseDoubleClick += (_, e) => Toggle(list.HitTest(e.Location).Item);
+        list.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Space) { Toggle(Sel()); e.Handled = true; }
+            else if (e.Control && e.KeyCode == Keys.Up) { Move(-1); e.Handled = true; }
+            else if (e.Control && e.KeyCode == Keys.Down) { Move(1); e.Handled = true; }
+        };
+
+        FlatBtn SideBtn(string text, Action a)
+        {
+            var b = new FlatBtn { Text = text, AutoSize = false, Size = new Size(170, 38), Margin = new Padding(0, 0, 0, 8) };
+            b.Click += (_, _) => a();
+            return b;
+        }
+        var side = new FlowLayoutPanel { Dock = DockStyle.Right, FlowDirection = FlowDirection.TopDown, WrapContents = false, Width = 190, Padding = new Padding(14, 0, 0, 0), BackColor = Theme.Bg };
+        side.Controls.Add(SideBtn(T("▲  Subir", "▲  Move up"), () => Move(-1)));
+        side.Controls.Add(SideBtn(T("▼  Bajar", "▼  Move down"), () => Move(1)));
+        side.Controls.Add(SideBtn(T("Activar / desactivar", "Enable / disable"), () => Toggle(Sel())));
+        side.Controls.Add(SideBtn(T("Abrir carpeta", "Open folder"), () =>
+        {
+            if (Sel() is { } s1 && M(s1) is var m) Launch(Path.Combine(Engine.ModsRoot, m.Name));
+        }));
+        side.Controls.Add(SideBtn(T("Desinstalar…", "Uninstall…"), () =>
+        {
+            if (Sel() is not { } it) return;
+            var m = M(it);
+            if (MessageBox.Show(dlg, T($"¿Desinstalar {m.Title}?\n\nSu carpeta va a la papelera.", $"Uninstall {m.Title}?\n\nIts folder goes to the Recycle Bin."),
+                    T("Desinstalar", "Uninstall"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(Path.Combine(Engine.ModsRoot, m.Name),
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                list.Items.Remove(it);
+                dirty = true;
+                Renumber();
+                LogLine(T("Desinstalado: ", "Uninstalled: ") + m.Name);
+            }
+            catch (Exception e) { MessageBox.Show(dlg, e.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        }));
+        side.Controls.Add(new Label
+        {
+            AutoSize = true, MaximumSize = new Size(170, 0), ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 10, 0, 0),
+            Text = T("☑ = activado. Arriba = más prioridad.\nGoA ROM Edition va al final.\n\nEspacio activa/desactiva; Ctrl+↑/↓ mueve.",
+                     "☑ = enabled. Top = highest priority.\nGoA ROM Edition goes last.\n\nSpace toggles; Ctrl+↑/↓ moves.")
+        });
+
+        // Instalar cualquier mod: autor/repo o link (lo mismo que acepta el + del OpenKH Mods Manager), o un archivo.
+        var src = new Field(T("autor/repo  o  link de GitHub / Codeberg", "author/repo  or  GitHub / Codeberg link"));
+        src.Width = 400;
+        var install = new FlatBtn { Text = T("Instalar", "Install"), Primary = true, Font = Theme.Bold, Margin = new Padding(8, 0, 0, 0) };
+        var fromFile = new FlatBtn { Text = T("Desde archivo…", "From file…"), Margin = new Padding(8, 0, 0, 0) };
+        var lblInst = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(10, 9, 0, 0) };
+        async Task DoInstall(string what, Func<bool, string> work)
+        {
+            install.Enabled = fromFile.Enabled = false;
+            lblInst.Text = T("Instalando…", "Installing…");
+            dlg.UseWaitCursor = true;
+            try
+            {
+                string name;
+                try { name = await Task.Run(() => work(false)); }
+                catch (Engine.ModExists ex)
+                {
+                    if (MessageBox.Show(dlg, ex.Message + T("\n\n¿Reemplazarlo?", "\n\nReplace it?"), T("Instalar mod", "Install mod"),
+                            MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { lblInst.Text = ""; return; }
+                    name = await Task.Run(() => work(true));
+                }
+                // Nuevo mod: activado y arriba de la lista (como el OpenKH Mods Manager).
+                var entry = Engine.ListMods().FirstOrDefault(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
+                            ?? new Engine.ModEntry(name, name, "", false);
+                foreach (ListViewItem it in list.Items)
+                    if (M(it).Name.Equals(name, StringComparison.OrdinalIgnoreCase)) { list.Items.Remove(it); break; }
+                var item = Item(entry, true);
+                list.Items.Insert(0, item);
+                item.Selected = true;
+                item.EnsureVisible();
+                dirty = true;
+                Renumber();
+                lblInst.Text = T($"✔ {entry.Title} instalado. Ordénalo y pulsa Guardar.", $"✔ {entry.Title} installed. Order it and press Save.");
+                LogLine(T("Mod instalado: ", "Mod installed: ") + what);
+            }
+            catch (Exception e) { lblInst.Text = ""; MessageBox.Show(dlg, e.Message, T("No se pudo instalar", "Couldn't install"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            finally { install.Enabled = fromFile.Enabled = true; dlg.UseWaitCursor = false; }
+        }
+        install.Click += async (_, _) =>
+        {
+            var text = src.Box.Text.Trim();
+            if (text.Length == 0) return;
+            if (File.Exists(text)) { await DoInstall(text, ow => Engine.InstallModFromFile(text, ow)); src.Box.Text = ""; return; }
+            (string repo, string url) parsed;
+            try { parsed = Engine.ParseModSource(text); }
+            catch (Exception e) { MessageBox.Show(dlg, e.Message, T("Instalar mod", "Install mod"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            await DoInstall(parsed.repo, _ => { Engine.InstallMod(parsed.repo, parsed.url); return parsed.repo; });
+            src.Box.Text = "";
+        };
+        async Task InstallFiles(IEnumerable<string> files)
+        {
+            foreach (var file in files) await DoInstall(Path.GetFileName(file), ow => Engine.InstallModFromFile(file, ow));
+        }
+        fromFile.Click += async (_, _) =>
+        {
+            using var ofd = new OpenFileDialog
+            {
+                Title = T("Instalar mod desde archivo", "Install mod from file"), Multiselect = true,
+                Filter = T("Mods de OpenKH", "OpenKH mods") + " (*.zip;*.kh2pcpatch;*.lua)|*.zip;*.kh2pcpatch;*.lua"
+            };
+            if (ofd.ShowDialog(dlg) == DialogResult.OK) await InstallFiles(ofd.FileNames);
+        };
+        // Tambien se pueden arrastrar archivos a la ventana.
+        dlg.AllowDrop = true;
+        dlg.DragEnter += (_, e) => e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
+        dlg.DragDrop += async (_, e) => { if (e.Data?.GetData(DataFormats.FileDrop) is string[] files) await InstallFiles(files); };
+        src.Box.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { install.PerformClick(); e.SuppressKeyPress = true; } };
+        var installRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Padding = new Padding(0, 12, 0, 0) };
+        installRow.Controls.Add(new Label { AutoSize = true, Text = T("Instalar un mod:", "Install a mod:"), Margin = new Padding(0, 9, 8, 0) });
+        installRow.Controls.Add(src);
+        installRow.Controls.Add(install);
+        installRow.Controls.Add(fromFile);
+        installRow.Controls.Add(lblInst);
+
+        var save = new FlatBtn { Text = T("Guardar", "Save"), Primary = true, Font = Theme.Bold };
+        var cancel = new FlatBtn { Text = T("Cerrar", "Close"), DialogResult = DialogResult.Cancel };
+        save.Click += (_, _) => { dlg.DialogResult = DialogResult.OK; };
+        var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, BackColor = Theme.Bg, Padding = new Padding(0, 12, 0, 0) };
+        bottom.Controls.Add(cancel);
+        bottom.Controls.Add(save);
+
+        var hint = new Label
+        {
+            Dock = DockStyle.Top, AutoSize = true, ForeColor = Theme.Muted, Padding = new Padding(0, 0, 0, 10), MaximumSize = new Size(840, 0),
+            Text = T("Tus mods instalados, como en el OpenKH Mods Manager. Puedes arrastrar aquí archivos .zip / .kh2pcpatch / .lua. Al guardar se escribe su lista; luego hace falta el Build.",
+                     "Your installed mods, like in the OpenKH Mods Manager. You can drop .zip / .kh2pcpatch / .lua files here. Saving writes its mod list; a Build is needed afterwards.")
+        };
+        dlg.Controls.Add(list);
+        dlg.Controls.Add(side);
+        dlg.Controls.Add(installRow);
+        dlg.Controls.Add(bottom);
+        dlg.Controls.Add(hint);
+        dlg.CancelButton = cancel;
+        dlg.Shown += (_, _) => { Fill(); list.FillLastColumn(); };
+        dlg.FormClosing += (_, e) =>
+        {
+            if (dlg.DialogResult == DialogResult.OK || !dirty) return;
+            var r = MessageBox.Show(dlg, T("Tienes cambios sin guardar. ¿Guardarlos?", "You have unsaved changes. Save them?"),
+                T("Mis mods", "My mods"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (r == DialogResult.Cancel) e.Cancel = true;
+            else if (r == DialogResult.Yes) dlg.DialogResult = DialogResult.OK;
+        };
+
+        dlg.ShowDialog(this);
+        if (dlg.DialogResult != DialogResult.OK) { RefreshMods(force: true); return; }
+
+        var enabled = Enabled();
+        if (enabled.SequenceEqual(original, StringComparer.OrdinalIgnoreCase)) { RefreshMods(force: true); return; }
+        if (!EnsureManagerClosed()) return;
+        try { Engine.SaveModList(enabled); }
+        catch (Exception e) { MessageBox.Show(this, e.Message, T("Atención", "Heads up"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        await Task.CompletedTask;
+        AfterModListChange();
+    }
+
+    sealed class ModRow { public Engine.ModEntry Mod; public bool On; public ModRow(Engine.ModEntry m, bool on) { Mod = m; On = on; } }
+
     void RefreshMods(bool force)
     {
         if (Engine.OpenKhRoot == null) return;
@@ -603,8 +863,10 @@ public sealed class MainForm : Form
         {
             btnFixMods.Primary = Engine.PlanModFixes().Changes.Count > 0;
             btnInstallMods.Primary = Engine.ApModStatus().Any(s => s.Mod.Required && s.Order == null);
+            btnBuild.Primary = !btnFixMods.Primary && !btnInstallMods.Primary && Engine.BuildOutdated();
             btnFixMods.Invalidate();
             btnInstallMods.Invalidate();
+            btnBuild.Invalidate();
         }
         catch { /* solo es el color del boton */ }
     }
@@ -754,6 +1016,46 @@ public sealed class MainForm : Form
 
     // ------------------------------------------------- comprobar servidor
 
+    bool autoPicking;
+
+    /// <summary>
+    /// Si la seed instalada no es la del servidor, busca en "Mis seeds" la que si corre ahi
+    /// (por numero de seed y nombre del jugador) y la instala sola. true si la instalo.
+    /// </summary>
+    async Task<bool> PickSeedForServer(string server)
+    {
+        string serverSeed;
+        try { serverSeed = await Engine.GetServerSeedName(server, CancellationToken.None); }
+        catch { return false; }
+        var slot = txtSlot.Text.Trim();
+        var same = Engine.ListSavedSeeds().Where(s => s.Info.SeedName == serverSeed).ToList();
+        if (same.Count == 0)
+        {
+            LogLine(T($"No tengo guardada la seed {serverSeed} en \"Mis seeds\": instálala con el link de la sala o el .zip.",
+                      $"Seed {serverSeed} isn't in \"My seeds\": install it with the room link or the .zip."));
+            return false;
+        }
+        var players = same.Where(s => !s.IsFull).ToList();
+        Engine.SavedSeed pick =
+            slot.Length > 0 ? players.FirstOrDefault(s => Engine.SameName(s.Info.Slot, slot))
+                              ?? same.FirstOrDefault(s => s.IsFull && s.Slots.Any(x => Engine.SameName(x, slot)))
+            : players.Count == 1 ? players[0]
+            : players.Count == 0 && same.Count == 1 && same[0].Slots.Count == 1 ? same[0]
+            : null;
+        if (pick == null)
+        {
+            var names = string.Join(", ", same.SelectMany(s => s.IsFull ? s.Slots : new List<string> { s.Info.Slot }).Distinct());
+            LogLine(T($"El servidor corre la seed {serverSeed}. En \"Mis seeds\" hay varios jugadores ({names}): escribe tu nombre y vuelve a comprobar.",
+                      $"The server runs seed {serverSeed}. \"My seeds\" has several players for it ({names}): enter your name and check again."));
+            return false;
+        }
+        LogLine(T("Instalando la seed de ese servidor desde \"Mis seeds\"...", "Installing that server's seed from \"My seeds\"..."));
+        autoPicking = true;
+        try { await InstallSaved(pick, play: false, keepServer: true); }
+        finally { autoPicking = false; }
+        return true;
+    }
+
     async Task CheckServer(bool showOk)
     {
         var server = txtServer.Text.Trim();
@@ -768,12 +1070,9 @@ public sealed class MainForm : Form
         var ran = await Run(() => result = Engine.CheckAgainstServer(server, txtSlot.Text.Trim()).GetAwaiter().GetResult());
         if (!ran || result.Message == null) return;
         LogLine((result.Ok ? "✔ " : "✖ ") + result.Message);
-        if (result.Ok)
-        {
-            Engine.RememberServer(Engine.CurrentSeed()?.FileName, server);
-            RefreshSeeds();
-        }
         SaveSettings();
+        if (!result.Ok && !autoPicking && await PickSeedForServer(server))
+            return;
         if (!result.Ok)
             MessageBox.Show(this, result.Message, T("La seed no coincide", "Seed mismatch"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         else if (showOk)
