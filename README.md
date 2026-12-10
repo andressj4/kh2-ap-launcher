@@ -8,7 +8,7 @@ A small Windows launcher for playing **Kingdom Hearts II Final Mix (PC)** in **[
 
 It installs your seed in **2–3 seconds** without rebuilding all your mods. It also manages and builds your mods, launches the game and checks that your setup is right. If you already use the OpenKH Mods Manager, the launcher works with your existing OpenKH folder too.
 
-![Screenshot](docs/screenshot-v1.2.png)
+![Screenshot](docs/screenshot-v1.2.2.png)
 
 ## Features
 
