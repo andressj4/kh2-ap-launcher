@@ -873,7 +873,7 @@ public static class Engine
         File.Copy(Path.Combine(StateDir, "basemap.txt"), Path.Combine(ModDir, MapFileName), true);
         File.Delete(Path.Combine(StateDir, "current.txt"));
         SaveStamp();
-        Log(T("Seed quitada. El juego queda sin seed (igual que el último build del OpenKH Mods Manager).", "Seed removed. The game is back to no seed (same as the last OpenKH Mods Manager build)."));
+        Log(T("Seed quitada. El juego queda sin seed (igual que el último build).", "Seed removed. The game is back to no seed (same as the last build)."));
     }
 
     // ------------------------------------------------------------------ apply
@@ -1312,9 +1312,9 @@ public static class Engine
             return T("No hay build. Pulsa \"Build\" en el panel de mods.", "No build yet. Press \"Build\" in the mods panel.");
         var seeds = EnabledSeedsInManager();
         if (seeds.Count > 0)
-            return T("OJO: el OpenKH Mods Manager tiene una seed en la lista (", "Careful: the OpenKH Mods Manager has a seed in its list (") + string.Join(", ", seeds) + T("). Quítala y haz Build.", "). Remove it and Build.");
+            return T("OJO: hay una seed en tu lista de mods (", "Careful: there's a seed in your mod list (") + string.Join(", ", seeds) + T("). Quítala (Arreglar mods) y haz Build.", "). Remove it (Fix mods) and Build.");
         if (!BaseIsValid())
-            return T("Build nuevo del OpenKH Mods Manager, sin seed aplicada.", "New OpenKH Mods Manager build, no seed applied.");
+            return T("Build nuevo de los mods, sin seed aplicada.", "New mod build, no seed applied.");
         var cur = CurrentSeed();
         if (cur == null) return T("Sin seed.", "No seed.");
         return T("Seed aplicada: ", "Seed applied: ") + (cur.Slot != null ? $"{cur.Slot} (seed {cur.SeedName ?? "?"})" : cur.FileName);
