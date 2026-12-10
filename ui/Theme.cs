@@ -322,3 +322,48 @@ sealed class DarkList : ListView
 
     protected override void OnResize(EventArgs e) { base.OnResize(e); FillLastColumn(); }
 }
+
+/// <summary>Read-only list of lines with a colored mark; long lines wrap instead of being cut (mods panel).</summary>
+sealed class WrapList : Panel
+{
+    public readonly List<(string Mark, string Text, Color Color)> Items = new();
+    const int MarkWidth = 26, RowPad = 4, Side = 6;
+    const TextFormatFlags Flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding | TextFormatFlags.Left;
+
+    public WrapList()
+    {
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+        AutoScroll = true;
+        BackColor = Theme.Card;
+        Font = Theme.Base;
+        HandleCreated += (_, _) => Theme.SetTheme(Handle, "DarkMode_Explorer");   // barra de desplazamiento oscura
+    }
+
+    int TextWidth => Math.Max(60, ClientSize.Width - MarkWidth - Side * 2);
+    Size Measure(string text) => TextRenderer.MeasureText(text, Font, new Size(TextWidth, int.MaxValue), Flags);
+
+    /// <summary>Call after changing Items.</summary>
+    public void UpdateItems() { Relayout(); Invalidate(); }
+
+    void Relayout()
+    {
+        var h = Items.Sum(i => Measure(i.Text).Height + RowPad * 2);
+        AutoScrollMinSize = new Size(0, h);
+    }
+
+    protected override void OnResize(EventArgs e) { base.OnResize(e); Relayout(); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.Clear(BackColor);
+        var y = AutoScrollPosition.Y;
+        foreach (var (mark, text, color) in Items)
+        {
+            var size = Measure(text);
+            TextRenderer.DrawText(e.Graphics, mark, Font, new Point(Side, y + RowPad), color, TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(e.Graphics, text, Font, new Rectangle(Side + MarkWidth, y + RowPad, TextWidth, size.Height), color, Flags);
+            y += size.Height + RowPad * 2;
+        }
+    }
+}

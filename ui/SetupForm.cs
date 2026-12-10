@@ -128,7 +128,7 @@ sealed class SetupForm : Form
         FormClosing += (_, e) =>
         {
             if (!running) return;
-            if (MessageBox.Show(this, T("¿Cancelar la configuración? Puedes retomarla después: lo ya hecho no se repite.",
+            if (DarkMsg.Show(this, T("¿Cancelar la configuración? Puedes retomarla después: lo ya hecho no se repite.",
                                         "Cancel the setup? You can resume it later: finished steps aren't redone."),
                     Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) cts?.Cancel();
             e.Cancel = true;

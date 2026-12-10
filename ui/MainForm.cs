@@ -26,7 +26,7 @@ internal static class UiProgram
             }
             catch (Exception e)
             {
-                MessageBox.Show(e.Message, "KH2 Archipelago", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                DarkMsg.Show(e.Message, "KH2 Archipelago", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
         }
@@ -368,7 +368,7 @@ public sealed class MainForm : Form
             txtSlot.Text = s.Info.Slot;
         else if (s.IsFull && txtSlot.Text.Trim().Length == 0 && s.Slots.Count > 1)
         {
-            MessageBox.Show(this, T("Es el zip de la sala con todos los jugadores; tiene varios de KH2 (", "This is the full room zip with every player; it has several KH2 players (") + string.Join(", ", s.Slots) +
+            DarkMsg.Show(this, T("Es el zip de la sala con todos los jugadores; tiene varios de KH2 (", "This is the full room zip with every player; it has several KH2 players (") + string.Join(", ", s.Slots) +
                                   T(").\nEscribe tu nombre en \"Nombre (slot)\" y vuelve a intentarlo.", ").\nEnter your name in \"Name (slot)\" and try again."), T("¿Cuál jugador?", "Which player?"),
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
@@ -389,7 +389,7 @@ public sealed class MainForm : Form
         var installed = Path.GetFileName(s.Path).Equals(Engine.CurrentSeed()?.FileName, StringComparison.OrdinalIgnoreCase);
         var msg = T("¿Mandar a la papelera esta seed?", "Send this seed to the Recycle Bin?") + $"\n\n{Path.GetFileName(s.Path)}" +
                   (installed ? T("\n\nEs la seed instalada: seguirá instalada hasta que cambies de seed o la quites.", "\n\nIt's the installed seed: it stays installed until you switch seeds or remove it.") : "");
-        if (MessageBox.Show(this, msg, T("Borrar seed", "Delete seed"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        if (DarkMsg.Show(this, msg, T("Borrar seed", "Delete seed"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
         try
         {
@@ -403,15 +403,13 @@ public sealed class MainForm : Form
 
     // --------------------------------------------------- revision de mods
 
-    readonly DarkList lvMods = new() { Dock = DockStyle.Fill, HeaderStyle = ColumnHeaderStyle.None };
+    readonly WrapList lvMods = new() { Dock = DockStyle.Fill };
     Card cMods;
     DateTime modsListStamp;
 
     void BuildModCheck(TableLayoutPanel parent)
     {
         cMods = new Card(T("Mods de Archipelago", "Archipelago mods"), fill: true) { Margin = new Padding(0) };
-        lvMods.Columns.Add("", 560);
-        lvMods.SmallImageList = new ImageList { ImageSize = new Size(1, 26) };
         btnBuild = (FlatBtn)Btn("Build", async () => await BuildNow(), busy: true);
         btnFixMods = (FlatBtn)Btn(T("Arreglar mods", "Fix mods"), FixMods, busy: true);
         btnInstallMods = (FlatBtn)Btn(T("Instalar mods AP…", "Install AP mods…"), async () => await InstallModsDialog(), busy: true);
@@ -421,13 +419,13 @@ public sealed class MainForm : Form
         buttons.Dock = DockStyle.Bottom;
         new ToolTip().SetToolTip(btnBuild, T("Compila tus mods igual que \"Build Only\" del OpenKH Mods Manager y vuelve a aplicar tu seed.",
                                              "Builds your mods like the OpenKH Mods Manager's \"Build Only\" and re-applies your seed."));
-        new ToolTip().SetToolTip(btnAllMods, T("Todos tus mods: activar, ordenar, quitar o instalar cualquiera de GitHub.",
-                                               "All your mods: enable, reorder, remove, or install any mod from GitHub."));
+        new ToolTip().SetToolTip(btnAllMods, T("Todos tus mods: activar, ordenar, quitar o instalar cualquiera de GitHub, Codeberg o un archivo.",
+                                               "All your mods: enable, reorder, remove, or install any mod from GitHub, Codeberg or a file."));
         new ToolTip().SetToolTip(btnRecheck, T("Revisar de nuevo", "Check again"));
         new ToolTip().SetToolTip(btnFixMods, T("Ordena la lista (GoA ROM al final), activa los obligatorios, saca seeds y conflictos.",
                                                "Sorts the list (GoA ROM last), enables required mods, removes seeds and conflicts."));
-        new ToolTip().SetToolTip(btnInstallMods, T("Descarga de GitHub los mods de Archipelago que falten (también los opcionales).",
-                                                   "Downloads missing Archipelago mods from GitHub (optional ones too)."));
+        new ToolTip().SetToolTip(btnInstallMods, T("Descarga de GitHub o Codeberg los mods de Archipelago que falten (también los opcionales).",
+                                                   "Downloads missing Archipelago mods from GitHub or Codeberg (optional ones too)."));
         cMods.Body.Controls.Add(lvMods);
         cMods.Body.Controls.Add(buttons);
         parent.Controls.Add(cMods, 0, 1);
@@ -442,7 +440,7 @@ public sealed class MainForm : Form
     async void AfterModListChange()
     {
         RefreshMods(force: true);
-        if (MessageBox.Show(this,
+        if (DarkMsg.Show(this,
                 T("Lista de mods actualizada.\n\nPara que el juego use los cambios hay que hacer el Build (unos minutos). ¿Hacerlo ahora?",
                   "Mod list updated.\n\nThe game only uses the changes after a Build (a few minutes). Build now?"),
                 T("Falta el Build", "Build needed"), MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
@@ -452,7 +450,7 @@ public sealed class MainForm : Form
     async Task BuildNow(bool confirm = true)
     {
         var count = Engine.ListMods().Count(m => m.Enabled);
-        if (confirm && MessageBox.Show(this,
+        if (confirm && DarkMsg.Show(this,
                 T($"Se compilan tus {count} mods activados, igual que \"Build Only\" del OpenKH Mods Manager.\n" +
                   "Tarda unos minutos y reescribe la carpeta compilada de OpenKH. Tu seed se vuelve a aplicar sola al final.\n\n¿Continuar?",
                   $"Your {count} enabled mods will be built, same as the OpenKH Mods Manager's \"Build Only\".\n" +
@@ -471,7 +469,7 @@ public sealed class MainForm : Form
     {
         while (Engine.ModsManagerRunning())
         {
-            if (MessageBox.Show(this, T("Cierra el OpenKH Mods Manager para poder cambiar su lista de mods y pulsa Reintentar.",
+            if (DarkMsg.Show(this, T("Cierra el OpenKH Mods Manager para poder cambiar su lista de mods y pulsa Reintentar.",
                                         "Close the OpenKH Mods Manager so its mod list can be changed, then press Retry."),
                     "OpenKH Mods Manager", MessageBoxButtons.RetryCancel, MessageBoxIcon.Information) != DialogResult.Retry)
                 return false;
@@ -490,10 +488,10 @@ public sealed class MainForm : Form
                 ? T("El orden está bien. Faltan mods: ", "The order is fine. Missing mods: ") + string.Join(", ", missing) + T(". Usa \"Instalar mods…\".", ". Use \"Install mods…\".")
                 : T("No hay nada que arreglar en la lista de mods.", "Nothing to fix in the mod list.");
             LogLine(msg);
-            MessageBox.Show(this, msg, T("Arreglar mods", "Fix mods"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            DarkMsg.Show(this, msg, T("Arreglar mods", "Fix mods"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        if (MessageBox.Show(this, T("Se harán estos cambios en la lista del OpenKH Mods Manager:\n\n", "These changes will be made to the OpenKH Mods Manager list:\n\n") +
+        if (DarkMsg.Show(this, T("Se harán estos cambios en tu lista de mods:\n\n", "These changes will be made to your mod list:\n\n") +
                                   string.Join("\n", changes.Select(c => "• " + c)) +
                                   T("\n\n(Se guarda una copia de la lista actual.) ¿Continuar?", "\n\n(A copy of the current list is saved.) Continue?"),
                 T("Arreglar mods", "Fix mods"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
@@ -504,7 +502,7 @@ public sealed class MainForm : Form
             Engine.SaveModList(list);
             foreach (var c in changes) LogLine("✔ " + c);
         }
-        catch (Exception e) { LogLine("⚠ " + e.Message); MessageBox.Show(this, e.Message, T("Atención", "Heads up"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        catch (Exception e) { LogLine("⚠ " + e.Message); DarkMsg.Show(this, e.Message, T("Atención", "Heads up"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         AfterModListChange();
     }
 
@@ -514,7 +512,7 @@ public sealed class MainForm : Form
         if (status.Count == 0)
         {
             LogLine(T("Todos los mods de Archipelago ya están instalados y activados.", "All Archipelago mods are already installed and enabled."));
-            MessageBox.Show(this, T("Todos los mods de Archipelago ya están instalados y activados.", "All Archipelago mods are already installed and enabled."),
+            DarkMsg.Show(this, T("Todos los mods de Archipelago ya están instalados y activados.", "All Archipelago mods are already installed and enabled."),
                 T("Instalar mods", "Install mods"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -530,8 +528,8 @@ public sealed class MainForm : Form
         panel.Controls.Add(new Label
         {
             AutoSize = true, MaximumSize = new Size(520, 0), ForeColor = Theme.Muted, Margin = new Padding(0, 0, 0, 10),
-            Text = T("Se descargan de GitHub en la carpeta de mods del OpenKH Mods Manager (igual que su botón +) y se activan en el orden correcto.",
-                     "They're downloaded from GitHub into the OpenKH Mods Manager's mods folder (same as its + button) and enabled in the right order.")
+            Text = T("Se descargan de GitHub o Codeberg en tu carpeta de mods de OpenKH y se activan en el orden correcto.",
+                     "They're downloaded from GitHub or Codeberg into your OpenKH mods folder and enabled in the right order.")
         });
         var boxes = new List<(CheckBox Box, Engine.KnownMod Mod, bool Installed)>();
         foreach (var (mod, order) in status)
@@ -684,7 +682,7 @@ public sealed class MainForm : Form
         {
             if (Sel() is not { } it) return;
             var m = M(it);
-            if (MessageBox.Show(dlg, T($"¿Desinstalar {m.Title}?\n\nSu carpeta va a la papelera.", $"Uninstall {m.Title}?\n\nIts folder goes to the Recycle Bin."),
+            if (DarkMsg.Show(dlg, T($"¿Desinstalar {m.Title}?\n\nSu carpeta va a la papelera.", $"Uninstall {m.Title}?\n\nIts folder goes to the Recycle Bin."),
                     T("Desinstalar", "Uninstall"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try
             {
@@ -695,7 +693,7 @@ public sealed class MainForm : Form
                 Renumber();
                 LogLine(T("Desinstalado: ", "Uninstalled: ") + m.Name);
             }
-            catch (Exception e) { MessageBox.Show(dlg, e.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            catch (Exception e) { DarkMsg.Show(dlg, e.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
         }));
         side.Controls.Add(new Label
         {
@@ -721,7 +719,7 @@ public sealed class MainForm : Form
                 try { name = await Task.Run(() => work(false)); }
                 catch (Engine.ModExists ex)
                 {
-                    if (MessageBox.Show(dlg, ex.Message + T("\n\n¿Reemplazarlo?", "\n\nReplace it?"), T("Instalar mod", "Install mod"),
+                    if (DarkMsg.Show(dlg, ex.Message + T("\n\n¿Reemplazarlo?", "\n\nReplace it?"), T("Instalar mod", "Install mod"),
                             MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { lblInst.Text = ""; return; }
                     name = await Task.Run(() => work(true));
                 }
@@ -739,7 +737,7 @@ public sealed class MainForm : Form
                 lblInst.Text = T($"✔ {entry.Title} instalado. Ordénalo y pulsa Guardar.", $"✔ {entry.Title} installed. Order it and press Save.");
                 LogLine(T("Mod instalado: ", "Mod installed: ") + what);
             }
-            catch (Exception e) { lblInst.Text = ""; MessageBox.Show(dlg, e.Message, T("No se pudo instalar", "Couldn't install"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception e) { lblInst.Text = ""; DarkMsg.Show(dlg, e.Message, T("No se pudo instalar", "Couldn't install"), MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             finally { install.Enabled = fromFile.Enabled = true; dlg.UseWaitCursor = false; }
         }
         install.Click += async (_, _) =>
@@ -749,7 +747,7 @@ public sealed class MainForm : Form
             if (File.Exists(text)) { await DoInstall(text, ow => Engine.InstallModFromFile(text, ow)); src.Box.Text = ""; return; }
             (string repo, string url) parsed;
             try { parsed = Engine.ParseModSource(text); }
-            catch (Exception e) { MessageBox.Show(dlg, e.Message, T("Instalar mod", "Install mod"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            catch (Exception e) { DarkMsg.Show(dlg, e.Message, T("Instalar mod", "Install mod"), MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
             await DoInstall(parsed.repo, _ => { Engine.InstallMod(parsed.repo, parsed.url); return parsed.repo; });
             src.Box.Text = "";
         };
@@ -801,7 +799,7 @@ public sealed class MainForm : Form
         dlg.FormClosing += (_, e) =>
         {
             if (dlg.DialogResult == DialogResult.OK || !dirty) return;
-            var r = MessageBox.Show(dlg, T("Tienes cambios sin guardar. ¿Guardarlos?", "You have unsaved changes. Save them?"),
+            var r = DarkMsg.Show(dlg, T("Tienes cambios sin guardar. ¿Guardarlos?", "You have unsaved changes. Save them?"),
                 T("Mis mods", "My mods"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (r == DialogResult.Cancel) e.Cancel = true;
             else if (r == DialogResult.Yes) dlg.DialogResult = DialogResult.OK;
@@ -814,7 +812,7 @@ public sealed class MainForm : Form
         if (enabled.SequenceEqual(original, StringComparer.OrdinalIgnoreCase)) { RefreshMods(force: true); return; }
         if (!EnsureManagerClosed()) return;
         try { Engine.SaveModList(enabled); }
-        catch (Exception e) { MessageBox.Show(this, e.Message, T("Atención", "Heads up"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        catch (Exception e) { DarkMsg.Show(this, e.Message, T("Atención", "Heads up"), MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         await Task.CompletedTask;
         AfterModListChange();
     }
@@ -831,22 +829,19 @@ public sealed class MainForm : Form
         try { lastChecks = Engine.CheckSetup(); }
         catch (Exception e) { lastChecks = new() { new(Engine.CheckLevel.Error, T("No pude revisar: ", "Couldn't check: ") + e.Message) }; }
 
-        lvMods.BeginUpdate();
         lvMods.Items.Clear();
         foreach (var c in lastChecks.OrderBy(c => c.Level switch { Engine.CheckLevel.Error => 0, Engine.CheckLevel.Warn => 1, Engine.CheckLevel.Ok => 2, _ => 3 }))
         {
             var (mark, color) = c.Level switch
             {
-                Engine.CheckLevel.Ok => ("✔  ", Theme.Ok),
-                Engine.CheckLevel.Warn => ("⚠  ", Theme.Warn),
-                Engine.CheckLevel.Info => ("–  ", Theme.Muted),
-                _ => ("✖  ", Theme.Err)
+                Engine.CheckLevel.Ok => ("✔", Theme.Ok),
+                Engine.CheckLevel.Warn => ("⚠", Theme.Warn),
+                Engine.CheckLevel.Info => ("–", Theme.Muted),
+                _ => ("✖", Theme.Err)
             };
-            lvMods.Items.Add(new ListViewItem(mark + c.Text) { ForeColor = color, ToolTipText = c.Text });
+            lvMods.Items.Add((mark, c.Text, color));
         }
-        lvMods.ShowItemToolTips = true;
-        lvMods.EndUpdate();
-        lvMods.FillLastColumn();
+        lvMods.UpdateItems();
         var errors = lastChecks.Count(c => c.Level == Engine.CheckLevel.Error);
         var warns = lastChecks.Count(c => c.Level == Engine.CheckLevel.Warn);
         cMods.Title = T("Mods de Archipelago", "Archipelago mods") + "  ·  " +
@@ -879,13 +874,13 @@ public sealed class MainForm : Form
         {
             LogLine("");
             LogLine("⚠ " + e.Message);
-            MessageBox.Show(this, e.Message, T("Atención", "Heads up"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            DarkMsg.Show(this, e.Message, T("Atención", "Heads up"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
         catch (Exception e)
         {
             LogLine("ERROR: " + e);
-            MessageBox.Show(this, e.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            DarkMsg.Show(this, e.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
         finally
@@ -922,7 +917,7 @@ public sealed class MainForm : Form
         }
         catch (Exception e)
         {
-            MessageBox.Show(this, e.Message, "FastSeed", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            DarkMsg.Show(this, e.Message, "FastSeed", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Close();
             return;
         }
@@ -1057,7 +1052,7 @@ public sealed class MainForm : Form
         var server = txtServer.Text.Trim();
         if (server.Length == 0)
         {
-            MessageBox.Show(this, T("Escribe el servidor, por ejemplo archipelago.gg:38281 o 123.45.67.89:38281.", "Enter the server, for example archipelago.gg:38281 or 123.45.67.89:38281."), T("Falta el servidor", "Missing server"),
+            DarkMsg.Show(this, T("Escribe el servidor, por ejemplo archipelago.gg:38281 o 123.45.67.89:38281.", "Enter the server, for example archipelago.gg:38281 or 123.45.67.89:38281."), T("Falta el servidor", "Missing server"),
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -1070,9 +1065,9 @@ public sealed class MainForm : Form
         if (!result.Ok && !autoPicking && await PickSeedForServer(server))
             return;
         if (!result.Ok)
-            MessageBox.Show(this, result.Message, T("La seed no coincide", "Seed mismatch"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            DarkMsg.Show(this, result.Message, T("La seed no coincide", "Seed mismatch"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         else if (showOk)
-            MessageBox.Show(this, result.Message, T("Seed correcta", "Correct seed"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            DarkMsg.Show(this, result.Message, T("Seed correcta", "Correct seed"), MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     // ------------------------------------------------------ sala de AP
@@ -1087,7 +1082,7 @@ public sealed class MainForm : Form
         {
             txtServer.Text = roomText;
             txtRoom.Text = "";
-            MessageBox.Show(this,
+            DarkMsg.Show(this,
                 T("Eso es el servidor (host:puerto), no el link de una sala. Lo moví a \"Comprobar seed\".\n\n" +
                   "Con solo el puerto no se puede bajar la seed: el servidor de Archipelago no guarda tu .zip. " +
                   "Pídeselo al host (el tuyo o el AP_xxxx.zip completo) y usa \"Instalar desde .zip\". " +
@@ -1101,7 +1096,7 @@ public sealed class MainForm : Form
         }
         if (!Uri.TryCreate(roomText, UriKind.Absolute, out var roomUri) || !roomUri.AbsolutePath.Contains("/room/"))
         {
-            MessageBox.Show(this,
+            DarkMsg.Show(this,
                 T("Pega el link de la sala, por ejemplo:\nhttps://archipelago.gg/room/AbCdEf123...\n\nSi tu host no tiene página web, usa \"Instalar desde .zip\".",
                   "Paste the room link, for example:\nhttps://archipelago.gg/room/AbCdEf123...\n\nIf your host has no web page, use \"Install from .zip\"."),
                 T("Link de la sala", "Room link"), MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -1109,7 +1104,7 @@ public sealed class MainForm : Form
         }
         if (slot.Length == 0)
         {
-            MessageBox.Show(this, T("Escribe tu nombre de jugador (slot) tal como aparece en la sala.", "Enter your player name (slot) exactly as it appears in the room."), T("Falta el nombre", "Missing name"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            DarkMsg.Show(this, T("Escribe tu nombre de jugador (slot) tal como aparece en la sala.", "Enter your player name (slot) exactly as it appears in the room."), T("Falta el nombre", "Missing name"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -1290,13 +1285,13 @@ public sealed class MainForm : Form
     {
         LogLine("");
         if (Engine.CurrentSeed() == null &&
-            MessageBox.Show(this, T("No hay ninguna seed instalada. ¿Abrir KH2 sin seed?", "No seed is installed. Start KH2 without a seed?"), T("Sin seed", "No seed"),
+            DarkMsg.Show(this, T("No hay ninguna seed instalada. ¿Abrir KH2 sin seed?", "No seed is installed. Start KH2 without a seed?"), T("Sin seed", "No seed"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
         RefreshMods(force: true);
         var problems = lastChecks.Where(c => c.Level == Engine.CheckLevel.Error).Select(c => "• " + c.Text).ToList();
         if (problems.Count > 0 &&
-            MessageBox.Show(this, T("La revisión de mods encontró problemas:\n\n", "The mod check found problems:\n\n") + string.Join("\n", problems) + T("\n\n¿Abrir el juego igual?", "\n\nStart the game anyway?"),
+            DarkMsg.Show(this, T("La revisión de mods encontró problemas:\n\n", "The mod check found problems:\n\n") + string.Join("\n", problems) + T("\n\n¿Abrir el juego igual?", "\n\nStart the game anyway?"),
                 T("Revisa tus mods", "Check your mods"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             return;
         if (!await Run(Engine.LaunchGame)) return;

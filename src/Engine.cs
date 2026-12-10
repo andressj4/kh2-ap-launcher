@@ -757,7 +757,10 @@ public static class Engine
                 }
             var below = mods.Where(m => m.Order > goa.Order).OrderBy(m => m.Order).Select(m => m.Title).ToList();
             if (below.Count > 0)
-                Warn(T("Recomendado: GoA ROM Edition al final de la lista. Debajo tiene: ", "Recommended: GoA ROM Edition at the bottom of the list. Below it: ") + string.Join(", ", below));
+                Warn(below.Count <= 3
+                    ? T("Recomendado: GoA ROM Edition al final de la lista. Debajo tiene: ", "Recommended: GoA ROM Edition at the bottom of the list. Below it: ") + string.Join(", ", below)
+                    : T($"Recomendado: GoA ROM Edition al final de la lista (tiene {below.Count} mods debajo). Arreglar mods lo mueve.",
+                        $"Recommended: GoA ROM Edition at the bottom of the list ({below.Count} mods are below it). Fix mods moves it."));
             if (orderOk && comp?.Order >= 0)
                 Ok(T("Orden de prioridad correcto: los mods de Archipelago están arriba de GoA ROM.", "Priority order is correct: the Archipelago mods are above GoA ROM."));
         }
