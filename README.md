@@ -8,7 +8,7 @@ A small Windows launcher for playing **Kingdom Hearts II Final Mix (PC)** in **[
 
 It installs your seed in **2–3 seconds** without rebuilding all your mods. It also manages and builds your mods, launches the game and checks that your setup is right. If you already use the OpenKH Mods Manager, the launcher works with your existing OpenKH folder too.
 
-![Screenshot](docs/screenshot.png)
+![Screenshot](docs/screenshot-v1.2.png)
 
 ## Features
 
@@ -30,8 +30,8 @@ It installs your seed in **2–3 seconds** without rebuilding all your mods. It 
   - Panacea and LuaBackend are installed;
   - the build is up to date;
   - there are no leftover GoA scripts.
-- **Fix mods.** One click reorders the list (GoA ROM last), enables required mods, removes seeds from the OpenKH Mods Manager list and disables conflicting mods. It shows the changes first and keeps a backup.
-- **Install AP mods.** Downloads missing Archipelago mods, including the optional ones, the same way the OpenKH Mods Manager does (git clone).
+- **Fix mods.** One click reorders the list (GoA ROM last), enables required mods, removes seeds from the mod list and disables conflicting mods. It shows the changes first and keeps a backup.
+- **Install AP mods.** Downloads missing Archipelago mods, including the optional ones, the same way the OpenKH Mods Manager does (git clone; without Git, it downloads the repository's zip).
 - **My mods.** All your mods, like the OpenKH Mods Manager list: enable/disable, change priority, uninstall, and install **any** mod:
   - from GitHub/Codeberg (`author/repo` or the repository link);
   - from a file: `.zip` with a `mod.yml`, `.kh2pcpatch` or `.lua` (button or drag and drop).
