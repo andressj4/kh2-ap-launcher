@@ -143,7 +143,7 @@ If you also have the OpenKH Mods Manager, you can do this there too (*Mods → I
 
 ### Switching seeds / changing mods
 
-- **Another seed:** double-click it in **My seeds**. ▶ marks the installed one. **Remove seed** goes back to no seed.
+- **Another seed:** double-click it in **My seeds**. ▶ marks the installed one. **Disable seed** goes back to no seed but keeps it in the list. **Remove seed** removes the selected seed from the list (to the Recycle Bin) and disables it if it's the installed one.
 - **Changed your mods?** Click **Build**. Your seed is re-applied afterwards. If you built in the OpenKH Mods Manager instead, reinstall your seed from **My seeds**.
 - **Never** add seeds to the OpenKH Mods Manager list. The launcher flags it in red, and **Fix mods** removes them.
 

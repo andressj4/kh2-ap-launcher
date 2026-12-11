@@ -272,7 +272,7 @@ public sealed class MainForm : Form
         lvSeeds.KeyDown += async (_, e) =>
         {
             if (SelectedSeed() is not { } s) return;
-            if (e.KeyCode == Keys.Delete) { e.Handled = true; DeleteSaved(s); }
+            if (e.KeyCode == Keys.Delete) { e.Handled = true; await DeleteSaved(s); }
             else if (e.KeyCode == Keys.Enter) { e.Handled = true; await InstallSaved(s, play: false); }
         };
 
@@ -290,14 +290,16 @@ public sealed class MainForm : Form
         var miSlot = Item(T("Copiar nombre del jugador", "Copy player name"), () => Copy(SelectedSeed()?.Info.Slot, T("Nombre", "Name")));
 
         var miShow = Item(T("Mostrar en la carpeta", "Show in folder"), () => { if (SelectedSeed() is { } s) Process.Start("explorer.exe", $"/select,\"{s.Path}\""); });
-        var miDelete = Item(T("Borrar (a la papelera)", "Delete (to Recycle Bin)"), () => { if (SelectedSeed() is { } s) DeleteSaved(s); });
+        var miDisable = Item(T("Desactivar seed", "Disable seed"), async () => await DisableSeed());
+        var miDelete = Item(T("Quitar de la lista (a la papelera)", "Remove from list (to Recycle Bin)"), async () => { if (SelectedSeed() is { } s) await DeleteSaved(s); });
         miDelete.ForeColor = Theme.Err;
         miDelete.ShortcutKeyDisplayString = T("Supr", "Del");
-        menu.Items.AddRange(new ToolStripItem[] { miInstall, miPlay, new ToolStripSeparator(), miServer, miSlot, miShow, new ToolStripSeparator(), miDelete });
+        menu.Items.AddRange(new ToolStripItem[] { miInstall, miPlay, new ToolStripSeparator(), miServer, miSlot, miShow, new ToolStripSeparator(), miDisable, miDelete });
         menu.Opening += (_, e) =>
         {
             var s = SelectedSeed();
             if (s == null) { e.Cancel = true; return; }
+            miDisable.Visible = IsInstalled(s);
             miServer.Enabled = s.Info.Server != null;
             miSlot.Enabled = s.Info.Slot != null;
         };
@@ -310,7 +312,8 @@ public sealed class MainForm : Form
 
         var buttons = Flow(
             Btn(T("Instalar seleccionada", "Install selected"), async () => { if (SelectedSeed() is { } s) await InstallSaved(s, play: false); else LogLine(T("Elige una seed de la lista.", "Pick a seed from the list.")); }, busy: true, primary: true),
-            Btn(T("Quitar seed", "Remove seed"), async () => await Run(Engine.Remove), busy: true),
+            Btn(T("Quitar seed", "Remove seed"), async () => await DeleteSaved(SelectedSeed() ?? InstalledSaved()), busy: true),
+            Btn(T("Desactivar seed", "Disable seed"), async () => await DisableSeed(), busy: true),
             Btn(T("Abrir carpeta", "Open folder"), () => OpenPath(Engine.SeedsDir)));
         buttons.Dock = DockStyle.Bottom;
         var hint = Hint(T("Doble clic o Enter para cambiar a esa seed (2-3 s, sin Build). Clic derecho para más opciones.  ▶ = instalada",
@@ -384,13 +387,34 @@ public sealed class MainForm : Form
             await PlayGame();
     }
 
-    void DeleteSaved(Engine.SavedSeed s)
+    static bool IsInstalled(Engine.SavedSeed s) =>
+        Path.GetFileName(s.Path).Equals(Engine.CurrentSeed()?.FileName, StringComparison.OrdinalIgnoreCase);
+
+    Engine.SavedSeed InstalledSaved() =>
+        lvSeeds.Items.Cast<ListViewItem>().Select(i => i.Tag as Engine.SavedSeed).FirstOrDefault(s => s != null && IsInstalled(s));
+
+    // Desactiva la seed instalada: el juego queda sin seed, pero la seed sigue en "Mis seeds".
+    async Task DisableSeed()
     {
-        var installed = Path.GetFileName(s.Path).Equals(Engine.CurrentSeed()?.FileName, StringComparison.OrdinalIgnoreCase);
-        var msg = T("¿Mandar a la papelera esta seed?", "Send this seed to the Recycle Bin?") + $"\n\n{Path.GetFileName(s.Path)}" +
-                  (installed ? T("\n\nEs la seed instalada: seguirá instalada hasta que cambies de seed o la quites.", "\n\nIt's the installed seed: it stays installed until you switch seeds or remove it.") : "");
-        if (DarkMsg.Show(this, msg, T("Borrar seed", "Delete seed"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        if (Engine.CurrentSeed() == null) { LogLine(T("No hay ninguna seed instalada.", "No seed is installed.")); return; }
+        LogLine("");
+        await Run(Engine.Remove);
+    }
+
+    // Quita la seed de "Mis seeds" (a la papelera). Si es la instalada, primero la desactiva.
+    async Task DeleteSaved(Engine.SavedSeed s)
+    {
+        if (s == null) { LogLine(T("Elige una seed de la lista.", "Pick a seed from the list.")); return; }
+        var installed = IsInstalled(s);
+        var msg = T("¿Quitar esta seed de la lista? Se manda a la papelera.", "Remove this seed from the list? It goes to the Recycle Bin.") + $"\n\n{Path.GetFileName(s.Path)}" +
+                  (installed ? T("\n\nEs la seed instalada: también se desactiva (el juego queda sin seed).", "\n\nIt's the installed seed: it gets disabled too (the game is left with no seed).") : "");
+        if (DarkMsg.Show(this, msg, T("Quitar seed", "Remove seed"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
+        if (installed)
+        {
+            LogLine("");
+            if (!await Run(Engine.Remove)) return;
+        }
         try
         {
             Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(s.Path,

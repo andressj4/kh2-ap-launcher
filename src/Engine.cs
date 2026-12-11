@@ -876,7 +876,7 @@ public static class Engine
         File.Copy(Path.Combine(StateDir, "basemap.txt"), Path.Combine(ModDir, MapFileName), true);
         File.Delete(Path.Combine(StateDir, "current.txt"));
         SaveStamp();
-        Log(T("Seed quitada. El juego queda sin seed (igual que el último build).", "Seed removed. The game is back to no seed (same as the last build)."));
+        Log(T("Seed desactivada. El juego queda sin seed (igual que el último build).", "Seed disabled. The game is back to no seed (same as the last build)."));
     }
 
     // ------------------------------------------------------------------ apply
