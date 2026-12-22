@@ -1,4 +1,4 @@
-﻿// FastSeed: cambia la seed de KH2 Archipelago sin rehacer el build completo del
+// FastSeed: cambia la seed de KH2 Archipelago sin rehacer el build completo del
 // OpenKH Mods Manager.
 //
 // Como funciona:
@@ -57,9 +57,9 @@ public static class Engine
 
     static string SettingsFile => Path.Combine(StateDir, "ui-settings.txt");
 
-    static string SavedSetting(string key)
+    public static string SavedSetting(string key)
     {
-        if (!File.Exists(SettingsFile)) return null;
+        if (StateDir == null || !File.Exists(SettingsFile)) return null;
         var v = File.ReadLines(SettingsFile).FirstOrDefault(l => l.StartsWith(key + "="))?.Substring(key.Length + 1).Trim();
         return string.IsNullOrEmpty(v) ? null : v;
     }
@@ -130,6 +130,7 @@ public static class Engine
         KhRoot = legacy ? Path.GetFullPath(Path.Combine(ToolRoot, "..")) : exeDir;
         StateDir = Opt("state") ?? Path.Combine(ToolRoot, "state");
         SeedsDir = Opt("seeds") ?? Path.Combine(KhRoot, "Seeds");
+        Saves.Root = Opt("saves");
         BaseDir = Path.Combine(StateDir, "base");
         Directory.CreateDirectory(StateDir);
         Directory.CreateDirectory(SeedsDir);
@@ -183,6 +184,7 @@ public static class Engine
             throw new UserError(T("No encuentro la carpeta del juego (pcReleaseLocation). Revisa el asistente del OpenKH Mods Manager.", "Can't find the game folder (pcReleaseLocation). Check the OpenKH Mods Manager setup wizard."));
         if (GameIsRunning())
             throw new UserError(T("KH2 ya está abierto.", "KH2 is already running."));
+        Saves.Sync();
 
         var seeds = EnabledSeedsInManager();
         if (seeds.Count > 0)
@@ -871,12 +873,21 @@ public static class Engine
     /// <summary>Quita la seed aplicada: la carpeta mod queda igual que el ultimo build sin seed.</summary>
     public static void Remove()
     {
+        Saves.BeforeChange(installing: false);
         EnsureBase();
         RestoreApplied();
         File.Copy(Path.Combine(StateDir, "basemap.txt"), Path.Combine(ModDir, MapFileName), true);
         File.Delete(Path.Combine(StateDir, "current.txt"));
         SaveStamp();
         Log(T("Seed desactivada. El juego queda sin seed (igual que el último build).", "Seed disabled. The game is back to no seed (same as the last build)."));
+        SyncSaves();
+    }
+
+    // La seed ya cambio: si las partidas no se pudieron cambiar se avisa, y Jugar KH2 lo intenta otra vez.
+    static void SyncSaves()
+    {
+        try { Saves.Sync(); }
+        catch (UserError e) { Log(e.Message); }
     }
 
     // ------------------------------------------------------------------ apply
@@ -917,6 +928,7 @@ public static class Engine
                                      "That file has no mod.yml. Is it the KH2 .zip from the Archipelago room?"));
         var modBase = Path.GetDirectoryName(ymlPath);
 
+        Saves.BeforeChange(installing: true);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         EnsureBase();
 
@@ -936,6 +948,7 @@ public static class Engine
             Log(T("El archivo trae el servidor: ", "The file includes the server: ") + info.Server);
         }
         Log(T("Abre el juego con ▶ Jugar KH2 (o OpenKH Mods Manager -> Mod Loader -> Run Only, NO Build).", "Start the game with ▶ Play KH2 (or OpenKH Mods Manager -> Mod Loader -> Run Only, NOT Build)."));
+        SyncSaves();
         return info;
     }
 
@@ -1214,6 +1227,7 @@ public static class Engine
         if (mods.Count == 0)
             throw new UserError(T("No hay mods activados para compilar.", "There are no enabled mods to build."));
 
+        Saves.BeforeChange(installing: false);
         var reapply = CurrentSeed();
         var reapplyPath = reapply == null ? null : Path.Combine(SeedsDir, reapply.FileName);
         var sw = System.Diagnostics.Stopwatch.StartNew();

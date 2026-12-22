@@ -19,6 +19,8 @@
   <ItemGroup>
     <Compile Include="..\src\Engine.cs" Link="Engine.cs" />
     <Compile Include="..\src\Setup.cs" Link="Setup.cs" />
+    <Compile Include="..\src\Saves.cs" Link="Saves.cs" />
+    <EmbeddedResource Include="ApClient.py" LogicalName="ApClient.py" />
     <Reference Include="OpenKh.Patcher">
       <HintPath>$(OpenKhApps)\OpenKh.Patcher.dll</HintPath>
       <Private>false</Private>

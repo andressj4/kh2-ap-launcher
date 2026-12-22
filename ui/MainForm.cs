@@ -1,5 +1,6 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
@@ -9,12 +10,15 @@ namespace FastSeed;
 
 internal static class UiProgram
 {
+    public static ApplicationContext Context;
+
     [STAThread]
-    static void Main()
+    static int Main()
     {
+        var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if (ApClient.IsHost(args, out var code)) return code;   // el KH2 Client corre en otro proceso de este mismo .exe
         ApplicationConfiguration.Initialize();
         // Init antes de crear la ventana: asi el idioma ya esta elegido al armar los controles.
-        var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         while (true)
         {
             try { Engine.Init(args); break; }
@@ -22,19 +26,20 @@ internal static class UiProgram
             {
                 // Primera vez: configuracion automatica, o elegir un OpenKH que ya este instalado.
                 using var setup = new SetupForm(args);
-                if (setup.ShowDialog() != DialogResult.OK) return;
+                if (setup.ShowDialog() != DialogResult.OK) return 0;
             }
             catch (Exception e)
             {
                 DarkMsg.Show(e.Message, "KH2 Archipelago", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
+                return 1;
             }
         }
-        Application.Run(new MainForm());
+        Application.Run(Context = new ApplicationContext(new MainForm()));
+        return 0;
     }
 }
 
-public sealed class MainForm : Form
+sealed class MainForm : SmoothForm
 {
     static readonly HttpClient Http = CreateHttp();
     static string T(string es, string en) => Engine.T(es, en);
@@ -46,13 +51,16 @@ public sealed class MainForm : Form
     TextBox txtSlot => fSlot.Box;
     TextBox txtServer => fServer.Box;
 
-    readonly Label lblStatus = new() { AutoSize = true, Font = Theme.Bold, ForeColor = Theme.Text, BackColor = Theme.Bg, Margin = new Padding(0, 8, 0, 0) };
-    readonly Label lblDot = new() { AutoSize = true, Text = "●", Font = new Font("Segoe UI", 12f), ForeColor = Theme.Muted, BackColor = Theme.Bg, Margin = new Padding(0, 5, 2, 0) };
-    readonly TextBox txtLog = new()
-    {
-        Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Font = Theme.Mono,
-        BackColor = Theme.Card, ForeColor = Color.FromArgb(178, 188, 210), BorderStyle = BorderStyle.None
-    };
+    readonly Label lblStatus = new() { AutoSize = true, Anchor = AnchorStyles.Left, Font = Theme.Title, ForeColor = Theme.Text, BackColor = Theme.Bg, Margin = Padding.Empty };
+    readonly Label lblDot = new() { AutoSize = true, Text = "●", Anchor = AnchorStyles.Left, Font = Theme.Make("Segoe UI", 12f), ForeColor = Theme.Muted, BackColor = Theme.Bg, Margin = new Padding(0, 0, 4, 0) };
+    readonly ClientPage client = new(detached: false) { Visible = false };
+    readonly TabBtn tabSeeds = new("Seeds") { Selected = true };
+    readonly TabBtn tabClient = new("KH2 Client");
+    readonly Split splitLog = new(Orientation.Horizontal, 0.83, 320, 44);        // todo | registro
+    readonly Split splitSides = new(Orientation.Vertical, 0.5, 400, 460);        // instalar/comprobar | listas
+    readonly Split splitRight = new(Orientation.Horizontal, 0.56, 150, 100);     // mis seeds | mods
+    readonly List<(string Key, Split Split)> splits = new();
+    readonly List<(string Key, Card Card)> folds = new();
     readonly List<Button> busyButtons = new();
     readonly Dictionary<string, string> settings = new(StringComparer.OrdinalIgnoreCase);
     string settingsFile;
@@ -63,38 +71,36 @@ public sealed class MainForm : Form
         Font = Theme.Base;
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
-        MinimumSize = new Size(1150, 780);
-        Size = new Size(Math.Min(1440, Screen.PrimaryScreen.WorkingArea.Width - 40), Math.Min(1000, Screen.PrimaryScreen.WorkingArea.Height - 40));
+        Smallest = new Size(1150, 780);
+        Size = new Size(1440, 1000);   // Theme.Prepare la escala y la ajusta a la pantalla
         StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = true;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         HandleCreated += (_, _) => Theme.DarkTitleBar(this);
-        Theme.DarkScrollbars(txtLog);
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, Padding = new Padding(18, 10, 18, 16), BackColor = Theme.Bg };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(18, 10, 18, 16), BackColor = Theme.Bg };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
         Controls.Add(root);
 
-        // ---- encabezado: titulo + estado
-        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, BackColor = Theme.Bg, Margin = new Padding(0, 0, 0, 10) };
+        // ---- encabezado: estado (el nombre ya esta en la barra de titulo) + botones
+        var header = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Theme.Bg, Margin = new Padding(0, 0, 0, 10) };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var logo = new PictureBox { Size = new Size(40, 40), SizeMode = PictureBoxSizeMode.Zoom, Margin = new Padding(0, 2, 12, 0), BackColor = Theme.Bg };
-        try { logo.Image = Icon?.ToBitmap(); } catch { }
-        var titles = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Margin = Padding.Empty };
-        titles.Controls.Add(new Label { Text = "KH2 Archipelago", Font = new Font("Segoe UI Semibold", 17f), ForeColor = Theme.Text, AutoSize = true, Margin = Padding.Empty });
-        var statusRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Margin = Padding.Empty };
-        statusRow.Controls.Add(lblDot);
-        statusRow.Controls.Add(lblStatus);
-        titles.Controls.Add(statusRow);
-        var head = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Margin = Padding.Empty };
-        head.Controls.Add(logo);
-        head.Controls.Add(titles);
-        header.Controls.Add(head, 0, 0);
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var tabs = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Margin = new Padding(0, 0, 0, 2) };
+        tabSeeds.Font = tabClient.Font = Theme.Big;
+        tabSeeds.Margin = tabClient.Margin = new Padding(0, 0, 22, 0);
+        tabSeeds.Click += (_, _) => ShowPage(client: false);
+        tabClient.Click += (_, _) => ShowPage(client: true);
+        tabs.Controls.Add(tabSeeds);
+        tabs.Controls.Add(tabClient);
+        header.Controls.Add(tabs, 0, 0);
+        header.SetColumnSpan(tabs, 2);
+        lblStatus.Font = Theme.Base;
+        header.Controls.Add(lblDot, 0, 1);
+        header.Controls.Add(lblStatus, 1, 1);
         // ---- jugar (arriba a la derecha, siempre a la vista)
         var play = Btn(T("▶   Jugar KH2", "▶   Play KH2"), async () => await PlayGame(), busy: true, primary: true);
         play.Font = Theme.Big;
@@ -120,26 +126,38 @@ public sealed class MainForm : Form
             flags.Controls.Add(fb);
         }
         tools.Controls.Add(flags);
-        new ToolTip().SetToolTip(play, T("Abre KH2 con tus mods (igual que Run Only). Después conecta tu KH2 Client.", "Starts KH2 with your mods (same as Run Only). Then connect your KH2 Client."));
-        header.Controls.Add(tools, 1, 0);
+        // Tamano del texto (y de toda la ventana), ademas de la escala de Windows.
+        foreach (var (text, step) in new[] { ("A−", -1), ("A+", 1) })
+        {
+            var zb = Btn(text, () => ChangeZoom(step), busy: true);
+            zb.BackColor = Theme.Bg;
+            zb.Padding = new Padding(5, 3, 5, 3);
+            zb.Margin = new Padding(step < 0 ? 14 : 4, 14, 0, 0);
+            new ToolTip().SetToolTip(zb, step < 0 ? T("Texto más chico (Ctrl −)", "Smaller text (Ctrl −)") : T("Texto más grande (Ctrl +)", "Larger text (Ctrl +)"));
+            tools.Controls.Add(zb);
+        }
+        new ToolTip().SetToolTip(play, T("Abre KH2 con tus mods (igual que Run Only) y conecta el KH2 Client.", "Starts KH2 with your mods (same as Run Only) and connects the KH2 Client."));
+        header.Controls.Add(tools, 2, 0);
+        header.SetRowSpan(tools, 2);
         root.Controls.Add(header, 0, 0);
-        root.SetColumnSpan(header, 2);
 
-        var left = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg, Margin = new Padding(0, 0, 8, 0) };
+        // ---- secciones: se agrandan y achican arrastrando la separacion entre ellas
+        var pages = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Margin = Padding.Empty };
+        pages.Controls.Add(splitLog);
+        pages.Controls.Add(client);
+        root.Controls.Add(pages, 0, 1);
+        splitLog.Panel1.Controls.Add(splitSides);
+        splitSides.Panel2.Controls.Add(splitRight);
+        var left = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg, Margin = Padding.Empty };
         Theme.DarkScrollbars(left);
-        root.Controls.Add(left, 0, 1);
-        var right = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Theme.Bg, Margin = new Padding(8, 0, 0, 0) };
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 56));
-        right.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
-        root.Controls.Add(right, 1, 1);
+        splitSides.Panel1.Controls.Add(left);
 
-        var logCard = new Card(T("Registro", "Log"), fill: true) { Margin = new Padding(0, 4, 0, 0), Padding = new Padding(16, 8, 10, 10) };
-        logCard.Body.Controls.Add(txtLog);
-        root.Controls.Add(logCard, 0, 2);
-        root.SetColumnSpan(logCard, 2);
+        var logCard = new Card(T("Registro", "Log"), fill: true) { Margin = Padding.Empty, Padding = new Padding(16, 8, 10, 10) };
+        logCard.Body.Controls.Add(new LogBox(LineSource.Launcher));
+        splitLog.Panel2.Controls.Add(logCard);
 
-        BuildSavedSeeds(right);
-        BuildModCheck(right);
+        BuildSavedSeeds(splitRight.Panel1);
+        BuildModCheck(splitRight.Panel2);
 
         // ---- 1. instalar
         var cSeed = new Card(T("1 · Instalar una seed", "1 · Install a seed"));
@@ -162,13 +180,31 @@ public sealed class MainForm : Form
         AddRow(tCheck, T("Servidor", "Server"), fServer);
         AddRow(tCheck, "", Flow(
             Btn(T("Comprobar", "Check"), async () => await CheckServer(showOk: true), busy: true),
-            Small(Btn(T("Copiar servidor", "Copy server"), () => Copy(txtServer.Text, T("Servidor", "Server"))))));
+            Btn(T("Copiar servidor", "Copy server"), () => Copy(txtServer.Text, T("Servidor", "Server")))));
         AddRow(tCheck, "", Hint(T("Mira que la seed instalada sea la que corre en ese servidor (y que sea la de tu nombre). " +
                                   "Si hay servidor, se comprueba solo al instalar. Las salas web lo rellenan solas.",
                                   "Makes sure the installed seed is the one running on that server (and that it's yours). " +
                                   "If a server is set, it's checked automatically after installing. Web rooms fill it in for you.")));
         cCheck.Body.Controls.Add(tCheck);
         AddLeft(cCheck);
+
+        // ---- pagina del cliente de Archipelago
+        client.DetachClicked += () => DetachClient(true);
+        WireClient(client);
+        Session.AskRoom = RoomPort;
+        Session.Changed += UpdateClient;
+        Session.AddressFound += OnAddressFound;
+        Session.PasswordNeeded += OnPasswordNeeded;
+
+        splits.AddRange(new[] { ("split-log", splitLog), ("split-sides", splitSides), ("split-right", splitRight), ("split-client", client.Split) });
+        folds.AddRange(new[] { ("fold-install", cSeed), ("fold-check", cCheck) });
+        foreach (var (key, split) in splits)
+            split.RatioChanged += () => { settings[key] = split.Ratio.ToString("0.###", CultureInfo.InvariantCulture); SaveSettings(); };
+        foreach (var (key, card) in folds)
+        {
+            card.Collapsible = true;
+            card.CollapsedChanged += () => { settings[key] = card.Collapsed ? "1" : "0"; SaveSettings(); };
+        }
 
         // Arrastrar un .zip a la ventana lo instala.
         AllowDrop = true;
@@ -180,10 +216,41 @@ public sealed class MainForm : Form
         };
 
 
-        void AddLeft(Control c) { left.Controls.Add(c); c.BringToFront(); }
+        void AddLeft(Control c)
+        {
+            if (left.Controls.Count > 0) Add(new Panel { Dock = DockStyle.Top, Height = 12, BackColor = Theme.Bg });
+            Add(c);
+            void Add(Control x) { left.Controls.Add(x); x.BringToFront(); }
+        }
+        KeyPreview = true;
+        KeyDown += (_, e) =>
+        {
+            var step = ZoomStep(e);
+            if (step == 0) return;
+            e.SuppressKeyPress = true;
+            ChangeZoom(step);
+        };
+        Saves.AskIfNextOwns = n => Invoke(() => DarkMsg.Show(this,
+            T($"Desde ahora cada seed tiene sus propias partidas guardadas. El juego ya tiene {n}.\n\n¿Son de la seed que estás instalando?\n\nSí: siguen en esta seed.\nNo: se guardan aparte y esta seed empieza vacía. Vuelven con \"Desactivar seed\".",
+              $"From now on, each seed keeps its own save files. The game already has {n}.\n\nDo they belong to the seed you are installing?\n\nYes: they stay with this seed.\nNo: they are put aside and this seed starts empty. \"Disable seed\" brings them back."),
+            T("Tus partidas guardadas", "Your save files"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes);
+        Theme.Prepare(this, live: true);
+        if (Engine.SavedSetting("maximized") == "1") WindowState = FormWindowState.Maximized;
         Load += (_, _) => OnLoaded();
-        FormClosing += (_, _) => SaveSettings();
+        Shown += (_, _) => ActiveControl = null;
+        DpiChanged += (_, _) => BeginInvoke(RefreshSeeds);
+        FormClosing += (_, _) =>
+        {
+            if (!replaced) { SaveSettings(); Session.Disconnect(); }
+            Session.Changed -= UpdateClient;
+            Session.AddressFound -= OnAddressFound;
+            Session.PasswordNeeded -= OnPasswordNeeded;
+            if (clientWindow is { } w) { clientWindow = null; w.Close(); }
+        };
     }
+
+    public static int ZoomStep(KeyEventArgs e) => !e.Control || e.Alt ? 0
+        : e.KeyCode is Keys.Oemplus or Keys.Add ? 1 : e.KeyCode is Keys.OemMinus or Keys.Subtract ? -1 : 0;
 
     // ------------------------------------------------------------ helpers UI
 
@@ -192,6 +259,10 @@ public sealed class MainForm : Form
         var t = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, BackColor = Theme.Card };
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 132));
         t.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        t.ControlAdded += (_, e) =>
+        {
+            if (e.Control is Label { Tag: "hint" } l) Theme.FitWidth(l, t, () => t.ClientSize.Width - (int)t.ColumnStyles[0].Width - l.Margin.Horizontal);
+        };
         return t;
     }
 
@@ -204,7 +275,7 @@ public sealed class MainForm : Form
     static Label Hint(string text) => new()
     {
         Text = text, AutoSize = true, ForeColor = Theme.Muted, BackColor = Theme.Card, Font = Theme.Small,
-        MaximumSize = new Size(520, 0), Margin = new Padding(0, 4, 0, 2)
+        MaximumSize = new Size(520, 0), Margin = new Padding(0, 4, 0, 2), Tag = "hint"
     };
 
     static FlowLayoutPanel Flow(params Control[] controls)
@@ -225,14 +296,13 @@ public sealed class MainForm : Form
 
     Button Btn(string text, Func<Task> onClick, bool busy = false, bool primary = false) => Btn(text, () => { _ = onClick(); }, busy, primary);
 
-    void LogLine(string s)
-    {
-        if (InvokeRequired) { BeginInvoke(() => LogLine(s)); return; }
-        txtLog.AppendText(s.Replace("\n", Environment.NewLine) + Environment.NewLine);
-    }
+    static void LogLine(string s) => Session.Log(s);
+
+    bool busyNow;
 
     void SetBusy(bool busy)
     {
+        busyNow = busy;
         foreach (var b in busyButtons) b.Enabled = !busy;
         UseWaitCursor = busy;
     }
@@ -260,14 +330,14 @@ public sealed class MainForm : Form
         Text = Engine.T("Vacía: instala una seed y aparecerá aquí.", "Empty: install a seed and it will show up here.")
     };
 
-    void BuildSavedSeeds(TableLayoutPanel parent)
+    void BuildSavedSeeds(Control parent)
     {
         var card = new Card(T("Mis seeds", "My seeds"), fill: true);
-        lvSeeds.Columns.Add("", 28);
-        lvSeeds.Columns.Add(T("Jugador", "Player"), 130);
-        lvSeeds.Columns.Add("Seed", 205);
-        lvSeeds.Columns.Add(T("Servidor", "Server"), 125);
-        lvSeeds.Columns.Add(T("Fecha", "Date"), 100);
+        lvSeeds.AddColumn("", 28);
+        lvSeeds.AddColumn(T("Jugador", "Player"), 130);
+        lvSeeds.AddColumn("Seed", 205);
+        lvSeeds.AddColumn(T("Servidor", "Server"), 125);
+        lvSeeds.AddColumn(T("Fecha", "Date"), 100);
         lvSeeds.DoubleClick += async (_, _) => { if (SelectedSeed() is { } s) await InstallSaved(s, play: false); };
         lvSeeds.KeyDown += async (_, e) =>
         {
@@ -299,6 +369,8 @@ public sealed class MainForm : Form
         {
             var s = SelectedSeed();
             if (s == null) { e.Cancel = true; return; }
+            menu.Font = Theme.Base;   // el tamaño del texto pudo cambiar
+            miInstall.Font = Theme.Bold;
             miDisable.Visible = IsInstalled(s);
             miServer.Enabled = s.Info.Server != null;
             miSlot.Enabled = s.Info.Slot != null;
@@ -319,15 +391,14 @@ public sealed class MainForm : Form
         var hint = Hint(T("Doble clic o Enter para cambiar a esa seed (2-3 s, sin Build). Clic derecho para más opciones.  ▶ = instalada",
                         "Double-click or Enter switches to that seed (2-3 s, no Build). Right-click for more options.  ▶ = installed"));
         hint.Dock = DockStyle.Bottom;
-        hint.MaximumSize = new Size(560, 0);
+        Theme.FitWidth(hint, card.Body, () => card.Body.ClientSize.Width);
         hint.Padding = new Padding(0, 6, 0, 2);
         card.Body.Controls.Add(lvSeeds);
         card.Body.Controls.Add(hint);
         card.Body.Controls.Add(buttons);
-        parent.Controls.Add(card, 0, 0);
+        card.Margin = Padding.Empty;
+        parent.Controls.Add(card);
     }
-
-    static Button Small(Button b) { b.Font = Theme.Small; b.Padding = new Padding(8, 2, 8, 2); return b; }
 
     Engine.SavedSeed SelectedSeed() => lvSeeds.SelectedItems.Count > 0 ? lvSeeds.SelectedItems[0].Tag as Engine.SavedSeed : null;
 
@@ -358,8 +429,9 @@ public sealed class MainForm : Form
         if (lblEmpty.Parent == null)
         {
             lvSeeds.Controls.Add(lblEmpty);
-            lblEmpty.Location = new Point(34, 44);
         }
+        lblEmpty.Font = lvSeeds.Font;
+        lblEmpty.Location = new Point(Theme.Px(this, 34), Theme.Px(this, 44));
         lblEmpty.Visible = lvSeeds.Items.Count == 0;
         lvSeeds.EndUpdate();
         lvSeeds.FillLastColumn();
@@ -376,8 +448,9 @@ public sealed class MainForm : Form
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        if (s.Info.Server != null && !keepServer)
-            txtServer.Text = s.Info.Server;
+        // El ultimo puerto que funciono con esa seed, si lo hay: el del archivo suele estar viejo.
+        if ((s.Info.SeedName != null ? settings.GetValueOrDefault("server-" + s.Info.SeedName) : null) is { } server || (server = s.Info.Server) != null)
+            if (!keepServer) txtServer.Text = server;
         var before = Engine.CurrentSeed()?.FileName;
         if (before != null && before.Equals(Path.GetFileName(s.Path), StringComparison.OrdinalIgnoreCase) && !s.IsFull)
             LogLine(T("Esa seed ya está instalada.", "That seed is already installed."));
@@ -398,6 +471,7 @@ public sealed class MainForm : Form
     {
         if (Engine.CurrentSeed() == null) { LogLine(T("No hay ninguna seed instalada.", "No seed is installed.")); return; }
         LogLine("");
+        StopClient();
         await Run(Engine.Remove);
     }
 
@@ -407,12 +481,14 @@ public sealed class MainForm : Form
         if (s == null) { LogLine(T("Elige una seed de la lista.", "Pick a seed from the list.")); return; }
         var installed = IsInstalled(s);
         var msg = T("¿Quitar esta seed de la lista? Se manda a la papelera.", "Remove this seed from the list? It goes to the Recycle Bin.") + $"\n\n{Path.GetFileName(s.Path)}" +
-                  (installed ? T("\n\nEs la seed instalada: también se desactiva (el juego queda sin seed).", "\n\nIt's the installed seed: it gets disabled too (the game is left with no seed).") : "");
+                  (installed ? T("\n\nEs la seed instalada: también se desactiva (el juego queda sin seed).", "\n\nIt's the installed seed: it gets disabled too (the game is left with no seed).") : "") +
+                  T("\n\nSus partidas guardadas no se borran: vuelven si la instalas otra vez.", "\n\nIts save files are not deleted: they come back if you install it again.");
         if (DarkMsg.Show(this, msg, T("Quitar seed", "Remove seed"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
         if (installed)
         {
             LogLine("");
+            StopClient();
             if (!await Run(Engine.Remove)) return;
         }
         try
@@ -431,7 +507,7 @@ public sealed class MainForm : Form
     Card cMods;
     DateTime modsListStamp;
 
-    void BuildModCheck(TableLayoutPanel parent)
+    void BuildModCheck(Control parent)
     {
         cMods = new Card(T("Mods de Archipelago", "Archipelago mods"), fill: true) { Margin = new Padding(0) };
         btnBuild = (FlatBtn)Btn("Build", async () => await BuildNow(), busy: true);
@@ -452,7 +528,7 @@ public sealed class MainForm : Form
                                                    "Downloads missing Archipelago mods from GitHub or Codeberg (optional ones too)."));
         cMods.Body.Controls.Add(lvMods);
         cMods.Body.Controls.Add(buttons);
-        parent.Controls.Add(cMods, 0, 1);
+        parent.Controls.Add(cMods);
         // Al volver a esta ventana (p. ej. desde el OpenKH Mods Manager) se revisa otra vez si cambio la lista de mods.
         Activated += (_, _) => { RefreshMods(force: false); RefreshSeeds(); };
     }
@@ -555,20 +631,20 @@ public sealed class MainForm : Form
             Text = T("Se descargan de GitHub o Codeberg en tu carpeta de mods de OpenKH y se activan en el orden correcto.",
                      "They're downloaded from GitHub or Codeberg into your OpenKH mods folder and enabled in the right order.")
         });
-        var boxes = new List<(CheckBox Box, Engine.KnownMod Mod, bool Installed)>();
+        var boxes = new List<(DarkCheck Box, Engine.KnownMod Mod, bool Installed)>();
         foreach (var (mod, order) in status)
         {
             var state = order == null ? T("no instalado", "not installed") : T("instalado, desactivado", "installed, disabled");
             var kind = mod.Required ? T("obligatorio", "required") : T("opcional", "optional");
-            var cb = new CheckBox
+            var cb = new DarkCheck
             {
-                AutoSize = true, ForeColor = Theme.Text, BackColor = Theme.Bg, Checked = mod.Required, Margin = new Padding(0, 4, 0, 0),
+                BackColor = Theme.Bg, Checked = mod.Required, Margin = new Padding(0, 4, 0, 0),
                 Text = $"{mod.Label}  ({kind}, {state})"
             };
             panel.Controls.Add(cb);
             panel.Controls.Add(new Label
             {
-                AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(20, 0, 0, 4),
+                AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(25, 0, 0, 4),
                 Text = "github.com/" + mod.Repo + (mod.Why.Length > 0 ? "  —  " + mod.Why : "")
             });
             boxes.Add((cb, mod, order != null));
@@ -582,6 +658,7 @@ public sealed class MainForm : Form
         dlg.Controls.Add(panel);
         dlg.AcceptButton = ok;
         dlg.CancelButton = cancel;
+        Theme.Prepare(dlg);
         if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
         var chosen = boxes.Where(b => b.Box.Checked).ToList();
@@ -616,10 +693,10 @@ public sealed class MainForm : Form
         dlg.HandleCreated += (_, _) => Theme.DarkTitleBar(dlg);
 
         var list = new DarkList { Dock = DockStyle.Fill, HeaderStyle = ColumnHeaderStyle.Nonclickable };
-        list.Columns.Add("", 36);
-        list.Columns.Add("#", 40);
-        list.Columns.Add(T("Mod", "Mod"), 300);
-        list.Columns.Add(T("Carpeta", "Folder"), 300);
+        list.AddColumn("", 36);
+        list.AddColumn("#", 40);
+        list.AddColumn(T("Mod", "Mod"), 300);
+        list.AddColumn(T("Carpeta", "Folder"), 300);
         list.HandleCreated += (_, _) => Theme.DarkScrollbars(list);
 
         static bool On(ListViewItem i) => ((ModRow)i.Tag).On;
@@ -819,6 +896,7 @@ public sealed class MainForm : Form
         dlg.Controls.Add(bottom);
         dlg.Controls.Add(hint);
         dlg.CancelButton = cancel;
+        Theme.Prepare(dlg);
         dlg.Shown += (_, _) => { Fill(); list.FillLastColumn(); };
         dlg.FormClosing += (_, e) =>
         {
@@ -937,7 +1015,7 @@ public sealed class MainForm : Form
         try
         {
             var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
-            if (args.Length > 0) LogLine(T("Opciones: ", "Options: ") + string.Join(" ", args));
+            if (args.Length > 0 && !rebuilt) LogLine(T("Opciones: ", "Options: ") + string.Join(" ", args));
         }
         catch (Exception e)
         {
@@ -947,12 +1025,20 @@ public sealed class MainForm : Form
         }
         settingsFile = Path.Combine(Engine.StateDir, "ui-settings.txt");
         LoadSettings();
+        if (int.TryParse(settings.GetValueOrDefault("hints-sort"), out var by) && Math.Abs((long)by) <= 6) Session.HintSort = by;
+        foreach (var (key, split) in splits)
+            if (double.TryParse(settings.GetValueOrDefault(key), NumberStyles.Float, CultureInfo.InvariantCulture, out var r)) split.Ratio = r;
+        foreach (var (key, card) in folds)
+            card.Collapsed = settings.GetValueOrDefault(key) == "1";
         txtRoom.Text = settings.GetValueOrDefault("room", "");
         txtSlot.Text = settings.GetValueOrDefault("slot", "");
         txtServer.Text = settings.GetValueOrDefault("server", "");
         RefreshStatus();
         RefreshMods(force: true);
-        LogLine(T("Listo. Escribe tu nombre e instala la seed (link de la sala o .zip), o elige una de \"Mis seeds\".",
+        UpdateClient();
+        if (settings.GetValueOrDefault("client-detached") == "1") DetachClient(true);
+        else if (rebuilt && settings.GetValueOrDefault("page") == "client") ShowPage(client: true);
+        if (!rebuilt) LogLine(T("Listo. Escribe tu nombre e instala la seed (link de la sala o .zip), o elige una de \"Mis seeds\".",
                   "Ready. Enter your name and install the seed (room link or .zip), or pick one from \"My seeds\"."));
     }
 
@@ -968,19 +1054,68 @@ public sealed class MainForm : Form
 
     void SwitchLanguage(string code)
     {
-        if ((code == "en") == Engine.English) return;
+        if (busyNow || (code == "en") == Engine.English) return;
         settings["lang"] = code;
         SaveSettings();
-        Application.Restart();   // vuelve a abrir la ventana (con las mismas opciones) en el idioma nuevo
+        Engine.English = code == "en";
+        Rebuild();
+    }
+
+    bool rebuilt;   // reemplaza a otra ventana (ver Rebuild)
+    bool replaced;
+
+    // Idioma: arma la ventana de nuevo en el mismo lugar y la cambia por esta cuando ya
+    // esta dibujada, sin cerrar el programa ni parpadear.
+    void Rebuild()
+    {
+        var next = new MainForm { rebuilt = true, StartPosition = FormStartPosition.Manual };
+        next.Location = WindowState == FormWindowState.Normal ? Location : RestoreBounds.Location;
+        if (WindowState == FormWindowState.Maximized) next.Location = Screen.FromControl(this).WorkingArea.Location;
+        Theme.Cloak(next, true);
+        next.Show();
+        if (WindowState == FormWindowState.Normal)
+        {
+            var area = Screen.FromControl(this).WorkingArea;
+            next.Bounds = Bounds;   // si el minimo nuevo es mas grande, crece
+            if (next.Size != Size) next.Bounds = Bounds;   // el primero pudo cambiarla de monitor (y de escala)
+            next.Location = new Point(Math.Max(area.X, Math.Min(next.Left, area.Right - next.Width)), Math.Max(area.Y, Math.Min(next.Top, area.Bottom - next.Height)));
+        }
+        next.Refresh();
+        Theme.Cloak(next, false);
+        next.Activate();
+        UiProgram.Context.MainForm = next;
+        replaced = true;
+        Close();
+    }
+
+    // Tamaño del texto (y de todo lo demás, en proporción).
+    void ChangeZoom(int step)
+    {
+        if (busyNow) return;
+        var i = Array.FindIndex(Theme.ZoomSteps, z => z >= Theme.Zoom - 0.001f);
+        var next = Math.Clamp(i + step, 0, Theme.ZoomSteps.Length - 1);
+        if (next == i) return;
+        // Mas grande que esto, en esta pantalla las listas se quedarian sin espacio.
+        if (step > 0 && 700 * DeviceDpi / 96f * Theme.ZoomSteps[next] > Screen.FromControl(this).WorkingArea.Height)
+        {
+            LogLine(T("Es el tamaño más grande que cabe en esta pantalla.", "That's the largest size that fits on this screen."));
+            return;
+        }
+        settings["zoom"] = Math.Round(Theme.ZoomSteps[next] * 100).ToString(CultureInfo.InvariantCulture);
+        SaveSettings();
+        Theme.SetZoom(Theme.ZoomSteps[next]);
+        RefreshSeeds();   // las filas en negrita usan la letra nueva
     }
 
     // La contraseña no se guarda en disco.
     void SaveSettings()
     {
         if (settingsFile == null) return;
+        if (clientWindow != null) KeepClientBounds(clientWindow);
         settings["room"] = txtRoom.Text.Trim();
         settings["slot"] = txtSlot.Text.Trim();
         settings["server"] = txtServer.Text.Trim();
+        if (WindowState != FormWindowState.Minimized) settings["maximized"] = WindowState == FormWindowState.Maximized ? "1" : "0";
         File.WriteAllLines(settingsFile, settings.Select(kv => kv.Key + "=" + kv.Value));
     }
 
@@ -1009,8 +1144,9 @@ public sealed class MainForm : Form
         LogLine("");
         LogLine(T("Instalando ", "Installing ") + file);
         Engine.SeedInfo info = null;
+        var wasOn = StopClient();
         var ok = await Run(() => info = Engine.Apply(file, slot));
-        if (!ok) return;
+        if (!ok) { if (wasOn) ConnectClient(manual: false); return; }
         if (info.Server != null && txtServer.Text.Trim().Length == 0)
             txtServer.Text = info.Server;
         await AfterInstall(info.Slot);
@@ -1022,7 +1158,9 @@ public sealed class MainForm : Form
         if (txtSlot.Text.Trim().Length == 0 && installedSlot != null)
             txtSlot.Text = installedSlot;
         SaveSettings();
-        if (txtServer.Text.Trim().Length > 0)
+        if (AutoConnect && Archipelago != null)
+            ConnectClient(manual: false);   // comprueba tambien que el servidor corra esta seed
+        else if (txtServer.Text.Trim().Length > 0)
             await CheckServer(showOk: false);
         else
             LogLine(T("Opcional: pon el servidor en \"2 · Comprobar seed\" para confirmar que es la partida correcta.",
@@ -1138,6 +1276,8 @@ public sealed class MainForm : Form
         string server = null;
 
         Engine.SeedInfo installed = null;
+        var isWeb = false;
+        var wasOn = StopClient();
         var ok = await Run(() =>
         {
             // Abrir la pagina de la sala la "despierta" si estaba dormida (asi el puerto queda activo).
@@ -1164,6 +1304,7 @@ public sealed class MainForm : Form
                                       $"Couldn't read the room ({(int)statusResp.StatusCode}). Check the link.\nWorks with archipelago.gg rooms (or similar sites) and Ionium lobbies."));
             }
 
+            isWeb = true;
             Engine.Log(T("Consultando jugadores...", "Getting players..."));
             using var doc = JsonDocument.Parse(statusResp.Content.ReadAsStringAsync().Result);
             var rootEl = doc.RootElement;
@@ -1211,9 +1352,12 @@ public sealed class MainForm : Form
                     $"Server: {server}  (the port can change if the room goes to sleep; press the button again to update it)")
                 : T("Servidor: ", "Server: ") + server);
         }
+        if (ok && isWeb && installed?.SeedName != null) settings["room-" + installed.SeedName] = roomUri.ToString();
         SaveSettings();
         if (ok)
             await AfterInstall(installed?.Slot ?? slot);
+        else if (wasOn)
+            ConnectClient(manual: false);
     }
 
     // ------------------------------------------------- lobby de Ionium
@@ -1319,9 +1463,218 @@ public sealed class MainForm : Form
                 T("Revisa tus mods", "Check your mods"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             return;
         if (!await Run(Engine.LaunchGame)) return;
-        LogLine(T("KH2 abriéndose. Empieza una partida NUEVA si acabas de cambiar de seed, y conecta tu KH2 Client.",
-                  "KH2 is starting. Start a NEW game if you just switched seeds, and connect your KH2 Client."));
+        var auto = Engine.CurrentSeed() != null && Archipelago != null && (AutoConnect || Session.Active);
+        LogLine(T("KH2 abriéndose. Esta seed tiene sus propias partidas: carga la tuya (o empieza una NUEVA si es la primera vez).",
+                  "KH2 is starting. This seed has its own saves: load yours (or start a NEW game if it's the first time).") +
+                (auto || Engine.CurrentSeed() == null ? "" : T(" Conecta tu KH2 Client.", " Connect your KH2 Client.")));
+        if (auto && !Session.Active) ConnectClient(manual: false);
         SaveSettings();
+    }
+
+    // ------------------------------------------------- cliente de Archipelago
+
+    static ClientSession Session => ClientSession.Current;
+    static readonly Dictionary<string, string> passwords = new();   // por seed; solo en memoria
+    ClientWindow clientWindow;
+
+    bool AutoConnect => settings.GetValueOrDefault("client-auto") != "0";
+    string Archipelago => ApClient.FindArchipelago(settings.GetValueOrDefault("archipelago"));
+
+    // Lo mismo para la pagina de esta ventana y para la desacoplada.
+    void WireClient(ClientPage page)
+    {
+        page.Auto = AutoConnect;
+        page.Server.Text = txtServer.Text;
+        page.Server.TextChanged += (_, _) => { if (txtServer.Text != page.Server.Text) txtServer.Text = page.Server.Text; };
+        EventHandler copy = (_, _) => { if (page.Server.Text != txtServer.Text) page.Server.Text = txtServer.Text; };
+        txtServer.TextChanged += copy;
+        page.Disposed += (_, _) => txtServer.TextChanged -= copy;
+        page.HintSortClicked += () => { settings["hints-sort"] = Session.HintSort.ToString(CultureInfo.InvariantCulture); SaveSettings(); };
+        page.ConnectClicked += () => { if (Session.Active) Session.Disconnect(); else ConnectClient(manual: true); };
+        page.AutoClicked += () => { settings["client-auto"] = page.Auto ? "1" : "0"; client.Auto = page.Auto; SaveSettings(); };
+    }
+
+    void UpdateClient()
+    {
+        client.Auto = AutoConnect;
+        if (clientWindow != null) clientWindow.Page.Auto = AutoConnect;
+        tabClient.Dot = ClientPage.Describe().Color;
+    }
+
+    void ShowPage(bool client)
+    {
+        if (client && clientWindow != null)   // esta en su propia ventana
+        {
+            if (clientWindow.WindowState == FormWindowState.Minimized) clientWindow.WindowState = FormWindowState.Normal;
+            clientWindow.Activate();
+            return;
+        }
+        var root = Controls[0];
+        Theme.SendMessage(root.Handle, 0x000B /* WM_SETREDRAW */, IntPtr.Zero, IntPtr.Zero);
+        try
+        {
+            tabSeeds.Selected = !client;
+            tabClient.Selected = client;
+            this.client.Visible = client;
+            splitLog.Visible = !client;
+        }
+        finally { Theme.SendMessage(root.Handle, 0x000B, 1, IntPtr.Zero); }
+        root.Invalidate(true);
+        Update();
+        ActiveControl = null;
+        settings["page"] = client ? "client" : "seeds";
+    }
+
+    static bool StopClient()
+    {
+        var was = Session.Active;
+        Session.Disconnect();
+        return was;
+    }
+
+    void ConnectClient(bool manual)
+    {
+        var seed = Engine.CurrentSeed();
+        if (seed == null)
+        {
+            if (manual) DarkMsg.Show(this, T("Primero instala una seed.", "Install a seed first."), "KH2 Client", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        var folder = Archipelago;
+        if (folder == null && manual) folder = AskArchipelago();
+        if (folder == null) return;
+        var slot = seed.Slot ?? txtSlot.Text.Trim();
+        if (slot.Length == 0)
+        {
+            LogLine(T("Escribe tu nombre en \"Nombre (slot)\" para conectar el KH2 Client.", "Enter your name in \"Name (slot)\" to connect the KH2 Client."));
+            return;
+        }
+        // La sala de esta seed; si no se sabe cual es, la del campo cuando es de archipelago.gg.
+        var room = seed.SeedName != null ? settings.GetValueOrDefault("room-" + seed.SeedName) : null;
+        if (room == null && Uri.TryCreate(txtRoom.Text.Trim(), UriKind.Absolute, out var typed) && typed.AbsolutePath.StartsWith("/room/") &&
+            typed.Host.Equals("archipelago.gg", StringComparison.OrdinalIgnoreCase))
+            room = typed.ToString();
+        SaveSettings();
+        Session.Connect(folder, new ClientTarget(seed.SeedName, slot, txtServer.Text.Trim(), room, passwords.GetValueOrDefault(seed.SeedName ?? "")));
+    }
+
+    string AskArchipelago()
+    {
+        if (DarkMsg.Show(this, T("No encuentro Archipelago en este PC. El launcher usa el KH2 Client que trae.\n\n¿Elegir la carpeta donde lo tienes?",
+                                 "I can't find Archipelago on this PC. The launcher uses the KH2 Client that comes with it.\n\nPick the folder where you have it?"),
+                "KH2 Client", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return null;
+        using var pick = new FolderBrowserDialog { Description = T("Carpeta de Archipelago (donde está ArchipelagoLauncher.exe)", "Archipelago folder (where ArchipelagoLauncher.exe is)"), UseDescriptionForTitle = true };
+        if (pick.ShowDialog(this) != DialogResult.OK) return null;
+        if (!ApClient.IsArchipelago(pick.SelectedPath))
+        {
+            DarkMsg.Show(this, T("Esa carpeta no es una instalación de Archipelago.", "That folder isn't an Archipelago installation."), "KH2 Client", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return null;
+        }
+        settings["archipelago"] = pick.SelectedPath;
+        SaveSettings();
+        return pick.SelectedPath;
+    }
+
+    void OnAddressFound(string server)
+    {
+        txtServer.Text = server;
+        if (Session.Target?.SeedName is { } seed) settings["server-" + seed] = server;
+        SaveSettings();
+    }
+
+    void OnPasswordNeeded() => BeginInvoke(() =>
+    {
+        var seed = Engine.CurrentSeed()?.SeedName ?? "";
+        if (AskPassword(wrong: passwords.ContainsKey(seed)) is not { } password) return;
+        passwords[seed] = password;
+        ConnectClient(manual: true);
+    });
+
+    // La contraseña de la sala: solo se usa para conectar, no se guarda en disco.
+    string AskPassword(bool wrong)
+    {
+        using var dlg = new Form
+        {
+            Text = T("Contraseña de la sala", "Room password"), BackColor = Theme.Bg, ForeColor = Theme.Text, Font = Theme.Base,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
+            StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(18), Icon = Icon
+        };
+        dlg.HandleCreated += (_, _) => Theme.DarkTitleBar(dlg);
+        var box = new Field("", password: true) { Width = 340, BackColor = Theme.Bg };
+        var ok = new FlatBtn { Text = T("Conectar", "Connect"), Primary = true, Font = Theme.Bold, BackColor = Theme.Bg, DialogResult = DialogResult.OK };
+        var cancel = new FlatBtn { Text = T("Cancelar", "Cancel"), BackColor = Theme.Bg, DialogResult = DialogResult.Cancel };
+        var row = new FlowLayoutPanel { AutoSize = true, BackColor = Theme.Bg, Margin = new Padding(0, 10, 0, 0) };
+        row.Controls.AddRange(new Control[] { ok, cancel });
+        var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Dock = DockStyle.Fill };
+        panel.Controls.Add(new Label
+        {
+            AutoSize = true, MaximumSize = new Size(340, 0), ForeColor = wrong ? Theme.Warn : Theme.Text, Margin = new Padding(0, 0, 0, 8),
+            Text = wrong ? T("Esa contraseña no es. Prueba otra vez:", "That password is wrong. Try again:") : T("La sala pide contraseña. No se guarda en el disco.", "The room asks for a password. It isn't saved to disk.")
+        });
+        panel.Controls.Add(box);
+        panel.Controls.Add(row);
+        dlg.Controls.Add(panel);
+        dlg.AcceptButton = ok;
+        dlg.CancelButton = cancel;
+        Theme.Prepare(dlg);
+        dlg.Shown += (_, _) => box.Box.Focus();
+        return dlg.ShowDialog(this) == DialogResult.OK && box.Box.Text.Length > 0 ? box.Box.Text : null;
+    }
+
+    // Puerto actual de una sala web. Abrir la pagina la despierta si estaba dormida.
+    static async Task<string> RoomPort(string room)
+    {
+        var uri = new Uri(room);
+        var id = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Last();
+        try { (await Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead)).Dispose(); } catch (HttpRequestException) { }
+        using var doc = JsonDocument.Parse(await Http.GetStringAsync($"{uri.Scheme}://{uri.Authority}/api/room_status/{id}"));
+        return doc.RootElement.TryGetProperty("last_port", out var port) && port.ValueKind == JsonValueKind.Number && port.GetInt32() > 0 ? $"{uri.Host}:{port.GetInt32()}" : null;
+    }
+
+    // ------------------------------------------------- cliente en otra ventana
+
+    void DetachClient(bool detach)
+    {
+        settings["client-detached"] = detach ? "1" : "0";
+        if (!detach)
+        {
+            if (clientWindow is not { } old) return;
+            KeepClientBounds(old);
+            clientWindow = null;
+            client.Split.Ratio = old.Page.Split.Ratio;
+            old.Close();
+            ShowPage(client: true);
+            SaveSettings();
+            return;
+        }
+        if (clientWindow != null) { clientWindow.Activate(); return; }
+        ShowPage(client: false);
+        var w = new ClientWindow();
+        WireClient(w.Page);
+        w.Page.DetachClicked += () => DetachClient(false);
+        w.Page.Split.RatioChanged += () => { settings["split-client"] = w.Page.Split.Ratio.ToString("0.###", CultureInfo.InvariantCulture); SaveSettings(); };
+        w.ZoomKey += ChangeZoom;
+        // Cerrarla con la X la vuelve a poner en el launcher.
+        w.FormClosing += (_, e) => { if (clientWindow == w && e.CloseReason is not (CloseReason.WindowsShutDown or CloseReason.ApplicationExitCall or CloseReason.FormOwnerClosing)) { e.Cancel = true; BeginInvoke(() => DetachClient(false)); } };
+        var saved = (settings.GetValueOrDefault("client-window") ?? "").Split(',').Select(p => int.TryParse(p, out var n) ? n : 0).ToArray();
+        var bounds = saved.Length == 4 && saved[2] > 200 && saved[3] > 150 ? new Rectangle(saved[0], saved[1], saved[2], saved[3]) : Rectangle.Empty;
+        Theme.Cloak(w, true);
+        w.Show();
+        if (bounds != Rectangle.Empty && Screen.AllScreens.Any(s => { var i = Rectangle.Intersect(s.WorkingArea, bounds); return i.Width > 100 && i.Height > 60; }))
+        {
+            w.Bounds = bounds;
+            if (w.Size != bounds.Size) w.Bounds = bounds;   // la primera pudo cambiarla de monitor (y de escala)
+        }
+        w.Page.Split.Ratio = client.Split.Ratio;
+        Theme.Cloak(w, false);
+        clientWindow = w;
+        SaveSettings();
+    }
+
+    void KeepClientBounds(ClientWindow w)
+    {
+        var b = w.WindowState == FormWindowState.Normal ? w.Bounds : w.RestoreBounds;
+        settings["client-window"] = $"{b.X},{b.Y},{b.Width},{b.Height}";
     }
 
     static HttpClient CreateHttp()

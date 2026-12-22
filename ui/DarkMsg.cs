@@ -55,7 +55,7 @@ static class DarkMsg
         if (glyph != null)
             layout.Controls.Add(new Label
             {
-                Text = glyph, AutoSize = true, ForeColor = color, Font = new Font("Segoe UI Semibold", 20f),
+                Text = glyph, AutoSize = true, ForeColor = color, Font = Theme.Make("Segoe UI Semibold", 20f),
                 Margin = new Padding(0, 0, 14, 0),
             }, 0, 0);
         layout.Controls.Add(new Label
@@ -76,6 +76,7 @@ static class DarkMsg
         layout.SetColumnSpan(row, 2);
         form.Controls.Add(layout);
         form.AcceptButton = first;
+        Theme.Prepare(form);
         form.KeyDown += (_, e) => { if (e.KeyCode == Keys.Escape) { form.DialogResult = dismiss; form.Close(); } };
         form.Shown += (_, _) => { sound?.Play(); first?.Focus(); };
 

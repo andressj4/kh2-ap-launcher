@@ -8,7 +8,9 @@ A small Windows launcher for playing **Kingdom Hearts II Final Mix (PC)** in **[
 
 It installs your seed in **2–3 seconds** without rebuilding all your mods. It also manages and builds your mods, launches the game and checks that your setup is right. If you already use the OpenKH Mods Manager, the launcher works with your existing OpenKH folder too.
 
-![Screenshot](docs/screenshot-v1.2.3.png)
+![Seeds tab](docs/screenshot-v2.0.0.png)
+
+![KH2 Client tab, with the chat and the hints](docs/client-v2.0.0.png)
 
 ## Features
 
@@ -23,7 +25,13 @@ It installs your seed in **2–3 seconds** without rebuilding all your mods. It 
 - **Download from a room link.** Works with [archipelago.gg](https://archipelago.gg) rooms and Ionium lobbies (`ap-lobby.ionium.us/room/...`). It picks your file by player name.
 - **Install from a .zip.** Use your own KH2 `.zip`, or the full `AP_xxxx.zip` of the generation (it extracts yours by name). You can also drag and drop it onto the window.
 - **My seeds.** Every seed you install is kept in a list. Double-click switches to it. Right-click lets you copy the server or name, show the file, or delete it.
+- **Separate saves for each seed.** Every seed keeps its own save files, including the autosave. Switch seeds and come back later: your saves are where you left them.
 - **Seed check (optional).** Connects to the Archipelago server and confirms the installed seed is the one running there, and that it is yours.
+- **KH2 Client inside the launcher.** The **KH2 Client** tab runs the client of your own Archipelago installation, so you don't have to open it separately:
+  - it connects by itself after installing a seed, and finds the room again if its port changes (rooms with a web page);
+  - chat, `!commands` and `/commands`, in the same window;
+  - **Hints**: type part of an item or location, pick it from the list, and see all your hints in a table you can sort by any column;
+  - **Detach** moves it to its own window, for example on another monitor.
 - **▶ Play KH2.** Starts the game with your mods, exactly like *Mod Loader → Run Only*, without opening the OpenKH Mods Manager.
 - **Mod check.** Verifies:
   - the required Archipelago mods are installed, enabled and in the right priority order;
@@ -37,8 +45,9 @@ It installs your seed in **2–3 seconds** without rebuilding all your mods. It 
   - from a file: `.zip` with a `mod.yml`, `.kh2pcpatch` or `.lua` (button or drag and drop).
 - **Build.** Builds your mods exactly like the OpenKH Mods Manager's *Mod Loader → Build Only*, then re-applies your seed. It turns gold when your mod list changed since the last build.
 - **Languages.** English by default; Spanish with the flag buttons.
+- **Adjustable window.** Everything follows the Windows display scale; **A−** / **A+** (Ctrl − / Ctrl +) make the text smaller or larger. Drag the dividers to resize the sections, and click a section title on the left to fold it. The layout is remembered.
 
-The launcher does **not** start the KH2 Client or PopTracker. Open those yourself, from wherever you keep them.
+The launcher does **not** start PopTracker. Open it yourself, from wherever you keep it.
 
 ---
 
@@ -50,7 +59,7 @@ The launcher does **not** start the KH2 Client or PopTracker. Open those yoursel
 | Kingdom Hearts HD 1.5+2.5 ReMIX (PC, Steam or Epic) | |
 | [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) (x64) | |
 | About **45 GB** free, plus whatever your mods take | For the game data and the mod build |
-| [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) | Includes the **KH2 Client** |
+| [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases) | Needed for the **KH2 Client** tab, which uses its client and its KH2 apworld |
 | [Git for Windows](https://git-scm.com/download/win) *(optional)* | Mods installed with Git can later be updated by the OpenKH Mods Manager |
 | [OpenKH Mods Manager](https://github.com/OpenKH/OpenKh/releases) *(optional)* | Only if you want it; the launcher doesn't need it |
 | [PopTracker](https://github.com/black-sliver/PopTracker/releases) + KH2 AP pack *(optional)* | Item tracker |
@@ -94,7 +103,7 @@ This guide is adapted from the [KH2 Randomizer Panacea / Mod Loader guide](https
      | `TopazTK/KH2-ArchipelagoEnablers` (Codeberg) | DeathLink, autosave and other quality-of-life tweaks | Recommended |
      | `JaredWeakStrike/AP_QOL` | Faster minigames and skips | Optional |
 
-     > ⚠️ **Enablers** overwrites **save slot 99** with an autosave. Copy that slot elsewhere first.
+     > ⚠️ **Enablers** overwrites **save slot 99** with an autosave. Copy that slot elsewhere first (each seed has its own slot 99).
      > If you use `equations19/auto-save` or `soft-reset`, use **KH2-ArchipelagoEnablersLITE** instead. **Never install both Enablers**: the game won't start.
 4. Click **Start setup**. It installs Panacea and LuaBackend, extracts the game data (a few minutes on an SSD, up to 30 on a hard drive), installs the mods and builds them. You can cancel and start again later: finished steps aren't redone.
 5. Click **Open the launcher**. The mods panel should be **all green**.
@@ -134,16 +143,20 @@ If you also have the OpenKH Mods Manager, you can do this there too (*Mods → I
    A port alone is **not** enough: the Archipelago server doesn't keep players' patch files.
 2. *(Optional)* In **2 · Seed check**, enter the server (`host:port`) and click **Check**. Web rooms fill it in for you.
 3. Click **▶ Play KH2**. Start a **new save** and go to the **Garden of Assemblage**.
-   - Use a different save slot for each seed.
+   - Each seed has its own save files, so any slot is fine.
    - If you continue a game, load your save and enter the GoA.
-4. Open the **Archipelago Launcher → KH2 Client**. Type `server:port`, click **Connect**, and enter your slot name (and the room password, if there is one).
-   - The game must be open **before** you connect.
-   - If you get *"Cannot Open Process"*, run the client as administrator.
+4. Check the **KH2 Client** tab: it connects by itself after installing the seed. If it doesn't, enter the server (`host:port`) there and click **Connect**.
+   - If the room has a password, the launcher asks for it. It is never saved to disk.
+   - Untick **Connect automatically** if you prefer to use Archipelago's own KH2 Client. Don't use both at the same time.
+   - If you get *"Cannot Open Process"*, run the launcher as administrator.
 5. *(Optional)* In **PopTracker**: *Load Pack → Kingdom Hearts 2 Archipelago*, then the **AP** button, with the same server and slot.
 
 ### Switching seeds / changing mods
 
 - **Another seed:** double-click it in **My seeds**. ▶ marks the installed one. **Disable seed** goes back to no seed but keeps it in the list. **Remove seed** removes the selected seed from the list (to the Recycle Bin) and disables it if it's the installed one.
+- **Your saves** switch with the seed, all slots and the autosave included. A new seed starts with none; the ones you had before using seeds come back with **Disable seed**.
+  - They are kept in `Documents\My Games\KH2 AP Launcher\Saves`, one folder per seed. Removing a seed from the list doesn't delete them.
+  - The switch needs the game closed. If you change seeds while playing, it happens the next time you press **▶ Play KH2**.
 - **Changed your mods?** Click **Build**. Your seed is re-applied afterwards. If you built in the OpenKH Mods Manager instead, reinstall your seed from **My seeds**.
 - **Never** add seeds to the OpenKH Mods Manager list. The launcher flags it in red, and **Fix mods** removes them.
 
@@ -155,6 +168,8 @@ If you also have the OpenKH Mods Manager, you can do this there too (*Mods → I
 | Twilight Town background / simulated Twilight Town loading | LuaBackend isn't set up right. Run `fastseed-cli setup --steps=luabackend` (or re-run the OpenKH wizard if you use it) |
 | Game doesn't start | Both Enablers and Enablers LITE installed? OpenKH inside OneDrive? |
 | Seed check says *mismatch* | You installed another room's or another player's file. Install the right one |
+| The KH2 Client tab can't find Archipelago | Install [Archipelago](https://github.com/ArchipelagoMW/Archipelago/releases), or pick its folder when the launcher asks |
+| The KH2 Client doesn't find the room | Its port may have changed: open the room's page, copy the new `host:port` into **Server** and click **Connect** |
 | The launcher can't find OpenKH | Delete the `openkh=` line in `state\ui-settings.txt` next to the `.exe`; the setup window opens again |
 
 For help, ask on the [KH2 Randomizer Discord](https://discord.gg/vKhdwNAmzE) (#help).
@@ -195,6 +210,8 @@ When you change mods, run a new Build (here or in the OpenKH Mods Manager). The 
 
 The **first-time setup** follows the OpenKH Mods Manager setup wizard (`SetupWizardViewModel.cs` and `GameDataExtractionService.cs` in OpenKH) for KH2 on PC: it copies `OpenKH.Panacea.dll` as `DBGHELP.dll` plus its `dependencies`, writes `panacea_settings.txt`, installs LuaBackend with your `mod\kh2\scripts` folder in `LuaBackend.toml`, and extracts the `kh2_*` `.hed`/`.pkg` files (original and remastered assets) into `data\kh2`. It writes a `mods-manager.yml`, so the OpenKH Mods Manager can use the same folder if you add it later.
 
+The **KH2 Client** tab doesn't include a copy of the client: it runs the one in your Archipelago folder, with that folder's own Python, in a separate process (`ui/ApClient.py`). Archipelago's own files aren't modified (like any of its clients, it only remembers the last server you used), and updating Archipelago or the KH2 apworld updates the client too.
+
 ## Building from source
 
 You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and an OpenKH install (to compile against `OpenKh.Patcher.dll` and `OpenKh.Egs.dll`).
@@ -209,7 +226,7 @@ The OpenKH DLLs are not inside the `.exe`: at runtime they are loaded from `Open
 To build the release zip (launcher, CLI and the OpenKH files, downloaded from the pinned OpenKH release and checked against their SHA256):
 
 ```powershell
-pwsh tools\package.ps1 -Version 1.2.0 -OpenKhApps "C:\path\to\OpenKH\Apps"
+pwsh tools\package.ps1 -Version 2.0.0 -OpenKhApps "C:\path\to\OpenKH\Apps"
 ```
 
 ## Credits

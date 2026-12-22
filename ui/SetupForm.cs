@@ -1,4 +1,4 @@
-﻿namespace FastSeed;
+namespace FastSeed;
 
 /// <summary>
 /// Primera configuracion: deja OpenKH listo para KH2 sin el OpenKH Mods Manager
@@ -12,9 +12,9 @@ sealed class SetupForm : Form
     readonly Field fGame = new(T("Carpeta de KINGDOM HEARTS HD 1.5+2.5 ReMIX", "KINGDOM HEARTS HD 1.5+2.5 ReMIX folder"));
     readonly Field fRoot = new("");
     readonly Label lblGame = Note(), lblSpace = Note(), lblNow = Note();
-    readonly CheckBox cbEnablers = Check(T("KH2 Archipelago Enablers: DeathLink y autoguardado (usa el espacio de guardado 99)",
+    readonly DarkCheck cbEnablers = Check(T("KH2 Archipelago Enablers: DeathLink y autoguardado (usa el espacio de guardado 99)",
                                            "KH2 Archipelago Enablers: DeathLink and autosave (uses save slot 99)"));
-    readonly CheckBox cbQol = Check(T("Archipelago Companion QOL: minijuegos más rápidos y saltos", "Archipelago Companion QOL: faster minigames and skips"));
+    readonly DarkCheck cbQol = Check(T("Archipelago Companion QOL: minijuegos más rápidos y saltos", "Archipelago Companion QOL: faster minigames and skips"));
     readonly TextBox log = new()
     {
         Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, Dock = DockStyle.Fill,
@@ -24,6 +24,8 @@ sealed class SetupForm : Form
     readonly FlatBtn btnStart = new() { Text = T("Empezar", "Start setup"), Primary = true, Font = Theme.Bold };
     readonly FlatBtn btnExisting = new() { Text = T("Ya tengo OpenKH…", "I already have OpenKH…") };
     readonly FlatBtn btnCancel = new() { Text = T("Cancelar", "Cancel") };
+    readonly FlatBtn browseGame = new() { Text = T("Elegir…", "Browse…"), Margin = new Padding(8, 0, 0, 0) };
+    readonly FlatBtn browseRoot = new() { Text = T("Elegir…", "Browse…"), Margin = new Padding(8, 0, 0, 0) };
     readonly List<(string Key, Label Label)> steps = new();
     CancellationTokenSource cts;
     bool running, finished;
@@ -33,12 +35,13 @@ sealed class SetupForm : Form
         this.args = args;
         Text = T("KH2 Archipelago · Primera configuración", "KH2 Archipelago · First-time setup");
         BackColor = Theme.Bg; ForeColor = Theme.Text; Font = Theme.Base;
-        StartPosition = FormStartPosition.CenterScreen; Size = new Size(820, 900); MinimumSize = new Size(700, 700);
+        StartPosition = FormStartPosition.CenterScreen; Size = new Size(820, 940); MinimumSize = new Size(700, 700);
         Padding = new Padding(18);
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         HandleCreated += (_, _) => Theme.DarkTitleBar(this);
 
-        var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, BackColor = Theme.Bg };
+        var page = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 1, BackColor = Theme.Bg };
+        Theme.DarkScrollbars(log);
         page.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         page.Controls.Add(new Label
         {
@@ -56,7 +59,6 @@ sealed class SetupForm : Form
 
         // ---- juego
         var game = new Card(T("Juego", "Game")) { Margin = new Padding(0, 0, 0, 10) };
-        var browseGame = new FlatBtn { Text = T("Elegir…", "Browse…"), Margin = new Padding(8, 0, 0, 0) };
         browseGame.Click += (_, _) => { if (PickFolder(fGame.Box.Text) is { } d) { fGame.Box.Text = d; CheckGame(); } };
         fGame.Width = 560;
         fGame.Box.Leave += (_, _) => CheckGame();
@@ -65,7 +67,6 @@ sealed class SetupForm : Form
 
         // ---- carpeta de OpenKH
         var dest = new Card(T("Carpeta de instalación", "Install folder")) { Margin = new Padding(0, 0, 0, 10) };
-        var browseRoot = new FlatBtn { Text = T("Elegir…", "Browse…"), Margin = new Padding(8, 0, 0, 0) };
         browseRoot.Click += (_, _) => { if (PickFolder(fRoot.Box.Text) is { } d) { fRoot.Box.Text = Path.Combine(d, "OpenKH"); CheckSpace(); } };
         fRoot.Width = 560;
         fRoot.Box.Text = Path.Combine(Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('\\'), "OpenKH");
@@ -84,7 +85,7 @@ sealed class SetupForm : Form
         page.Controls.Add(mods);
 
         // ---- progreso
-        var prog = new Card(T("Progreso", "Progress"), fill: true) { Margin = new Padding(0) };
+        var prog = new Card(T("Progreso", "Progress"), fill: true) { Margin = new Padding(0), MinimumSize = new Size(0, 280) };
         var stepList = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Dock = DockStyle.Top, BackColor = Theme.Card };
         foreach (var (key, text) in new[]
                  {
@@ -117,13 +118,26 @@ sealed class SetupForm : Form
         buttons.Controls.Add(btnStart);
         buttons.Controls.Add(btnCancel);
         buttons.Controls.Add(btnExisting);
-        btnExisting.Margin = new Padding(0, 0, 220, 0);
+        btnExisting.Margin = new Padding(0, 4, 220, 4);
         btnStart.Click += async (_, _) => { if (finished) { DialogResult = DialogResult.OK; Close(); } else await Start(); };
         btnCancel.Click += (_, _) => { if (running) cts?.Cancel(); else Close(); };
         btnExisting.Click += (_, _) => UseExisting();
 
-        Controls.Add(page);
+        // En una pantalla baja la pagina no cabe: se desplaza.
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg };
+        Theme.DarkScrollbars(scroll);
+        scroll.Controls.Add(page);
+        void FitPage()
+        {
+            var h = Math.Max(scroll.ClientSize.Height, page.GetPreferredSize(new Size(scroll.ClientSize.Width, 0)).Height);
+            if (page.Height != h) page.Height = h;
+        }
+        scroll.SizeChanged += (_, _) => FitPage();
+        scroll.ClientSizeChanged += (_, _) => FitPage();
+        Shown += (_, _) => FitPage();
+        Controls.Add(scroll);
         Controls.Add(buttons);
+        Theme.Prepare(this);
 
         FormClosing += (_, e) =>
         {
@@ -198,7 +212,7 @@ sealed class SetupForm : Form
 
         running = true;
         cts = new CancellationTokenSource();
-        foreach (Control c in new Control[] { fGame, fRoot, cbEnablers, cbQol, btnStart, btnExisting }) c.Enabled = false;
+        SetEditable(false);
         btnCancel.Text = T("Cancelar", "Cancel");
         Engine.Log = AppendLog;
         var ct = cts.Token;
@@ -247,6 +261,17 @@ sealed class SetupForm : Form
         finally { running = false; }
     }
 
+    // Los campos quedan de solo lectura (desactivados, Windows los dibuja casi ilegibles sobre el fondo oscuro).
+    void SetEditable(bool on)
+    {
+        foreach (Control c in new Control[] { browseGame, browseRoot, cbEnablers, cbQol, btnStart, btnExisting }) c.Enabled = on;
+        foreach (var f in new[] { fGame, fRoot })
+        {
+            f.Box.ReadOnly = !on;
+            f.Box.ForeColor = on ? Theme.Text : Theme.Muted;
+        }
+    }
+
     void Failed(string message)
     {
         foreach (var (_, l) in steps.Where(s => s.Label.Text.StartsWith("◐")))
@@ -257,7 +282,7 @@ sealed class SetupForm : Form
         lblNow.ForeColor = Theme.Err;
         lblNow.Text = message;
         AppendLog("⚠ " + message);
-        foreach (Control c in new Control[] { fGame, fRoot, cbEnablers, cbQol, btnStart, btnExisting }) c.Enabled = true;
+        SetEditable(true);
         btnStart.Text = T("Reintentar", "Retry");
     }
 
@@ -317,7 +342,7 @@ sealed class SetupForm : Form
 
     static Label Note() => new() { AutoSize = true, MaximumSize = new Size(740, 0), ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 4, 0, 0) };
 
-    static CheckBox Check(string text) => new() { AutoSize = true, Text = text, ForeColor = Theme.Text, BackColor = Theme.Card, Margin = new Padding(0, 2, 0, 2) };
+    static DarkCheck Check(string text) => new() { Text = text, BackColor = Theme.Card, Margin = new Padding(0, 2, 0, 2) };
 
     static void Stack(Card card, params Control[] controls)
     {
